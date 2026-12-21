@@ -51,6 +51,39 @@ export type WebhookDeliveryList = Schemas['WebhookDeliveryList'];
 export type WebhookEvent = Schemas['WebhookEvent'];
 export type WebhookEventType = WebhookEvent['type'];
 export type ApiErrorBody = Schemas['Error'];
+export type Channel = Schemas['Channel'];
+/** A channel plus its key (`stream_key`, `whip_url`). Only returned by create and key replacement. */
+export type CreatedChannel = Schemas['CreatedChannel'];
+export type ChannelList = Schemas['ChannelList'];
+export type ChannelStatus = Channel['status'];
+export type ChannelDefaults = Schemas['ChannelDefaults'];
+export type InteractionSettings = Schemas['InteractionSettings'];
+export type Interaction = Schemas['Interaction'];
+export type InteractionList = Schemas['InteractionList'];
+export type InteractionType = Interaction['type'];
+export type InteractionState = Interaction['state'];
+export type PollOption = Schemas['PollOption'];
+export type PublicInteraction = Schemas['PublicInteraction'];
+export type Question = Schemas['Question'];
+export type QuestionList = Schemas['QuestionList'];
+export type QuestionStatus = Question['status'];
+export type AskedQuestion = Schemas['AskedQuestion'];
+export type PollAnswer = Schemas['PollAnswer'];
+export type InteractionResponse = Schemas['InteractionResponse'];
+export type InteractionResponseList = Schemas['InteractionResponseList'];
+/**
+ * One new or changed chat message (`type: 'message'`, the fields of a chat
+ * feed message) or Q&A question (`type: 'question'`) in the room events.
+ */
+export type RoomEvent =
+  | ({ type: 'message'; updated_seq: number } & ChatOwnerMessage)
+  | ({ type: 'question' } & Question);
+/** The room events, with `items` typed by `type`. */
+export type RoomEvents = Omit<Schemas['RoomEvents'], 'items'> & { items: RoomEvent[] };
+export type Attendance = Schemas['Attendance'];
+export type AttendanceList = Schemas['AttendanceList'];
+export type MemberPlayback = Schemas['MemberPlayback'];
+export type MemberPlaybackRenewal = Schemas['MemberPlaybackRenewal'];
 
 type JsonBody<Op> = Op extends { requestBody?: { content: { 'application/json': infer B } } } ? B : never;
 type Query<Op> = Op extends { parameters: { query?: infer Q } } ? NonNullable<Q> : never;
@@ -71,3 +104,15 @@ export type ChatStateParams = JsonBody<operations['updateChatState']>;
 export type ChatBanParams = JsonBody<operations['banChatViewer']>;
 export type ChatModeratorParams = JsonBody<operations['createChatModerator']>;
 export type ViewerPostParams = JsonBody<operations['postChatMessage']>;
+export type ViewerSessionParams = NonNullable<JsonBody<operations['createViewerSession']>>;
+export type ChannelCreateParams = Schemas['CreateChannelRequest'];
+export type ChannelUpdateParams = Schemas['UpdateChannelRequest'];
+export type ChannelListParams = Query<operations['listChannels']>;
+export type AttendanceListParams = Query<operations['listAttendance']>;
+export type InteractionCreateParams = JsonBody<operations['createInteraction']>;
+export type InteractionUpdateParams = JsonBody<operations['updateInteraction']>;
+export type QuestionListParams = Query<operations['listQuestions']>;
+export type PollResponseListParams = Query<operations['listPollResponses']>;
+export type RoomEventsParams = Query<operations['getRoomEvents']>;
+export type AskQuestionParams = JsonBody<operations['askQuestion']>;
+export type AnswerPollParams = JsonBody<operations['answerPoll']>;

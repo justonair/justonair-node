@@ -127,7 +127,7 @@ export class Core {
 
       const parsed = await parseBody(res).catch(() => null);
       const error = APIError.from(res.status, parsed, res.headers);
-      if (attempt < maxRetries && retryable(error)) {
+      if (attempt < maxRetries && retryable(error, res.headers.get('retry-after'))) {
         await sleep(backoffMs(attempt, res.headers.get('retry-after')));
         continue;
       }
@@ -161,11 +161,16 @@ export class Core {
   }
 }
 
-/** 5xx (including `no_capacity`) and the embed endpoint's `rate_limited`. Account limits (`limit_*`) never clear by retrying. */
-function retryable(e: APIError): boolean {
+/**
+ * 5xx (including `no_capacity`), the embed endpoint's `rate_limited`, and
+ * `interactions_busy` when the API says when to come back. Only calls that are
+ * safe to repeat are retried at all. Account limits (`limit_*`) never clear by retrying.
+ */
+function retryable(e: APIError, retryAfter: string | null): boolean {
   if (e.status >= 500) return true;
   if (e.status === 408) return true;
-  return e.status === 429 && e.code === 'rate_limited';
+  if (e.status !== 429) return false;
+  return e.code === 'rate_limited' || (e.code === 'interactions_busy' && retryAfter !== null);
 }
 
 function backoffMs(attempt: number, retryAfter: string | null): number {

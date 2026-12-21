@@ -82,6 +82,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List channels
+         * @description Newest first. A channel’s streams: `GET /v1/streams?channel_id=`.
+         */
+        get: operations["listChannels"];
+        put?: never;
+        /**
+         * Create a channel
+         * @description Returns `rtmp_url` + `stream_key` (and `whip_url`) to save in the encoder once, and `embed_url`, the channel’s player page. Nothing is reserved until the key connects; then a new stream starts, with the same limits as `POST /v1/streams`. The key is returned only here and when you replace it.
+         */
+        post: operations["createChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a channel
+         * @description `live_stream_id` is the channel’s stream on air right now.
+         */
+        get: operations["getChannel"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a channel
+         * @description The key stops working and a stream on air is ended. The channel’s past streams and their recordings stay.
+         */
+        delete: operations["deleteChannel"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a channel
+         * @description Name, status, defaults and `scheduled_at`. Applies from the next stream.
+         */
+        patch: operations["updateChannel"];
+        trace?: never;
+    };
+    "/v1/channels/{id}/stream-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a channel’s key
+         * @description The old key and WHIP URL stop working for new connections at once. A stream on air keeps running; if its publisher drops, it must come back with the new key.
+         */
+        post: operations["replaceChannelKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/streams/{id}/playback-token": {
         parameters: {
             query?: never;
@@ -163,6 +241,29 @@ export interface paths {
          * @description The viewer curve: live estimates from the hosted player, and exact counts from the CDN logs about an hour later.
          */
         get: operations["getViewerSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/streams/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who watched
+         * @description Viewers who watched in the hosted player with a [viewer token](/viewer-tokens#attendance), and for how long, ordered by `viewer_id`. Up to a minute behind while the stream runs. Anonymous viewers are only counted ([viewers](/player#viewer-counts)), never listed.
+         */
+        get: operations["listAttendance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -367,7 +468,7 @@ export interface paths {
         };
         /**
          * Public stream status (hosted player)
-         * @description No key needed; any web page may call it. Cached for a few seconds; the same read is served, cached at the CDN edge, at `https://play.joacdn.com/api/embed/{id}`. Rate limited per IP on unknown ids (60/min).
+         * @description No key needed; any web page may call it. Cached for a few seconds; the same read is served, cached at the CDN edge, at `https://play.joacdn.com/api/embed/{id}`. Rate limited per IP on unknown ids (60/min). `{id}` may be a stream or a [channel](/channels): a channel answers with its stream on air, or with a waiting page.
          */
         get: operations["getEmbed"];
         put?: never;
@@ -438,9 +539,32 @@ export interface paths {
         put?: never;
         /**
          * Get a viewer session
-         * @description Once per browser and stream; keep it until `expires_at`. Any stream whose hosted player is on. No body.
+         * @description Once per browser and stream; keep it until `expires_at`. Any stream whose hosted player is on. No body for an anonymous viewer; with `viewer_token`, a session that knows who the viewer is (their name in chat, bans by person, a moderator role): see [Viewer tokens](/viewer-tokens).
          */
         post: operations["createViewerSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/embed/{id}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a member's playback URL
+         * @description Members-only streams: new playback URLs for a viewer's session (from a viewer token), before the last ones expire. The hosted player does this by itself every few minutes. Refused once you removed the viewer (a ban by `viewer_id`) or their token's `exp` passed: that is how their video stops.
+         */
+        post: operations["renewMemberPlayback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -632,7 +756,7 @@ export interface paths {
         put?: never;
         /**
          * Ban a viewer
-         * @description Bans the viewer's session and their address, so a new browser on the same network stays banned. Banned viewers are shadow-banned: their messages look sent to them and nobody else sees them. Scope: the moderation group when the stream has one, else this stream.
+         * @description Bans the viewer's session and their address, so a new browser on the same network stays banned. A viewer who came with a [viewer token](/viewer-tokens) is banned by who they are instead: on every device, and without banning others behind the same address. Banned viewers are shadow-banned: their messages look sent to them and nobody else sees them. Scope: the moderation group when the stream has one, else this stream.
          */
         post: operations["banChatViewer"];
         delete?: never;
@@ -658,6 +782,212 @@ export interface paths {
         post?: never;
         /** Lift a ban */
         delete: operations["unbanChatViewer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/streams/{id}/interactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List Q&As and polls
+         * @description Every one on the stream, newest first.
+         */
+        get: operations["listInteractions"];
+        put?: never;
+        /**
+         * Create a Q&A or poll
+         * @description Before or during the stream. `state: "open"` opens it at once; leave it out for a draft you open later with `PATCH`. One Q&A and five interactions in all can be open at once; 200 per stream.
+         */
+        post: operations["createInteraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/streams/{id}/interactions/{interaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a Q&A or poll
+         * @description With its question counts or its tally as of now.
+         */
+        get: operations["getInteraction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Open, close or edit
+         * @description `state: "open"` opens a draft; `state: "closed"` closes it for good (a poll's count is final then, and `interaction.closed` is sent). The other fields change only while it is a draft.
+         */
+        patch: operations["updateInteraction"];
+        trace?: never;
+    };
+    "/v1/streams/{id}/interactions/{interaction_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List questions
+         * @description A Q&A's questions after a cursor, oldest first, with what we know about each sender. To follow questions and chat together, use the room events instead.
+         */
+        get: operations["listQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/streams/{id}/interactions/{interaction_id}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+                /** @description Question id (`qst_…`). */
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Pick, answer or dismiss a question
+         * @description Only you see the status. Also after the Q&A closed.
+         */
+        patch: operations["updateQuestion"];
+        trace?: never;
+    };
+    "/v1/streams/{id}/interactions/{interaction_id}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List poll answers
+         * @description Every voter's answer, by voter. The tally is on the poll itself.
+         */
+        get: operations["listPollResponses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/streams/{id}/room/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the room events
+         * @description Chat messages and Q&A questions changed after a cursor, on one sequence, with the room as it is now (chat state, reactions, open interactions with their counts). Poll it every 2 s with `after` = the previous `next_after`.
+         */
+        get: operations["getRoomEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/embed/{id}/interactions/{interaction_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question
+         * @description Straight to `https://api.justonair.com`. One question every 20 s, 20 per viewer per stream. A banned viewer, or a question caught by the word filter, gets the same 201: it is stored for the owner only.
+         */
+        post: operations["askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/embed/{id}/interactions/{interaction_id}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a poll
+         * @description One answer per voter; sending another option changes it, the same one again changes nothing. A viewer-token session votes as that viewer (send `token`); anyone else sends `voter`, 16 random bytes as base64url made once per stream and kept by the browser (no session needed). Members-only streams take only viewer-token sessions. Wait a random 0–3 s after the viewer clicks, so a big audience doesn't all arrive at once; on `interactions_busy` retry after `retry_after_seconds`.
+         */
+        post: operations["answerPoll"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1175,6 +1505,47 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
+    "interaction.closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * interaction.closed
+         * @description See [Webhooks](/webhooks). Answer with any 2xx within 10 s.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WebhookEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "credit.low": {
         parameters: {
             query?: never;
@@ -1474,25 +1845,34 @@ export interface components {
                 code: string;
                 /** @description For people. May change. */
                 message: string;
-                /** @description Extra facts, e.g. `limit` and `current` on a 429. */
+                /** @description Extra facts, e.g. `limit` and `current` on a 429, `retry_after_seconds` when waiting helps. */
                 details?: {
                     [key: string]: unknown;
                 };
+                /**
+                 * @description The request, `req_…` (also the `X-Request-Id` header). Quote it when you write to us.
+                 * @example req_8k2m0q4b7c1d8e3a9f5x
+                 */
+                request_id?: string;
             };
         };
         /** @description How the hosted player presents the stream. On PATCH, a field left out is unchanged and null clears it. */
         PlayerSettings: {
-            /** @description Whether the hosted player plays this stream. Default true. The embed read behind `embed_url` is public: while this is on, anyone who knows the stream id can get a playback URL valid for the whole broadcast. Turn it off when you control access yourself with short-lived playback tokens (paywalls, members-only); the watch page then shows the stream as unavailable. */
+            /** @description Whether the hosted player plays this stream. Default true. The embed read behind `embed_url` is public: while this is on, anyone who knows the stream id can get a playback URL valid for the whole stream. Turn it off when you control access yourself with short-lived playback tokens (paywalls, members-only); the watch page then shows the stream as unavailable. */
             enabled?: boolean;
             /** @description Show the stream name to viewers on the hosted player. Default true. False keeps the name out of the public embed read entirely. */
             show_name?: boolean;
+            /** @description Members only. Default false. True: the hosted player plays the stream only for viewers who come with a [viewer token](/viewer-tokens#members-only-streams), each with their own playback URL that lasts a few minutes and is renewed until their token's `exp`. The public embed read then has no playback URL. */
+            require_viewer_token?: boolean;
             /**
-             * @description The tallest quality the hosted player offers: 480, 720 or 1080. Null (default): every quality. Lowers what viewers download; it is not access control.
+             * @description The highest quality the hosted player offers, by the short side of the picture (a vertical 1080×1920 quality counts as 1080): 480, 720 or 1080. Null (default): every quality. Lowers what viewers download; it is not access control.
              * @enum {integer|null}
              */
             max_height?: 480 | 720 | 1080 | null;
             /** @description Watch-time budget in viewer-minutes, counted by the hosted player. When it is used up the watch page closes (embed status `closed`) and players stop within about a minute; the stream keeps running. Null (default): no budget. Changing it reopens a closed page if the new budget is not used up. */
             watch_minutes_limit?: number | null;
+            /** @description The budget also counts replay viewing after the end; when it is used up the replay closes too (embed status `closed`, no replay URL). Default false: the budget is the live show and the replay is never closed by it. Changing it reopens a closed page if the budget is not used up. */
+            watch_minutes_limit_includes_replay?: boolean;
             /**
              * Format: date-time
              * @description Read only. When the watch-time budget ran out and the watch page closed; null while open.
@@ -1520,6 +1900,13 @@ export interface components {
             visible_after_end?: boolean;
             /** @description The built-in Turkish and English word filter. Default true. Your own words (`/chat/words`) apply either way. */
             builtin_word_filter?: boolean;
+        };
+        /** @description Q&A and polls (beta). See [Q&A and polls](/interactions). */
+        InteractionSettings: {
+            /** @description Q&A and polls on this stream, with or without chat. Default false. Off whenever `player.enabled` is false. */
+            enabled?: boolean;
+            /** @description Polls: whether viewers see vote counts. Default true. False: viewers see percentages only (`shares`), live and after the close, and the counts never reach them; you still get them. Applies to every poll of the stream, also one already open. */
+            show_vote_counts?: boolean;
         };
         /** @description A frame taken once a minute while the stream is live (the first about 10 s in). Kept with the recording and deleted with it. See [Thumbnails](/thumbnails). */
         Thumbnail: {
@@ -1558,15 +1945,17 @@ export interface components {
             /** @description True above 2.5 s. Set your encoder to a 2 s keyframe interval. A warning only; never ends a stream. */
             keyframe_warning: boolean;
         } | null;
-        /** @description The recording: one MP4 of the top quality, made after the stream ends. Null while pending. */
+        /** @description The recording: one MP4 of the top quality, made after the stream ends, and the HLS segments of every quality, which the replay plays. Null while pending. */
         Recording: {
             /**
              * @description `recording` while live, then `processing`, `ready`, `deleting`, `deleted`, `failed`, `not_recorded` (record: false) or `none` (never went live).
              * @enum {string}
              */
             status: "recording" | "processing" | "ready" | "deleting" | "deleted" | "failed" | "not_recorded" | "none" | "legacy";
-            /** @description MP4 size. */
+            /** @description MP4 size (what a download is). */
             bytes: number | null;
+            /** @description Everything kept for the recording, and what storage is billed on: the MP4 plus the HLS segments of every quality (recordings made since 1.14.0). Equal to `bytes` for older recordings. */
+            stored_bytes: number | null;
             /** @description MP4 length. */
             duration_seconds: number | null;
             /** @description Days kept after it is ready. Null: until you delete it. */
@@ -1657,6 +2046,8 @@ export interface components {
              * @description CDN logs are read up to this time.
              */
             cdn_counted_until: string | null;
+            /** @description Minutes watched in the replay after the end, all viewers together. Exact from the CDN logs (every player, the hosted one or your own) up to `cdn_counted_until`, the hosted player's count after it. Not part of `watch_minutes`, which is the live audience. */
+            replay_watch_minutes: number;
         };
         ViewerSeries: {
             /**
@@ -1692,6 +2083,16 @@ export interface components {
                 /** @description Share of all watch time, in percent. */
                 share_pct: number;
             }[];
+            /** @description Replay viewing per UTC day, oldest first: exact from the CDN logs for the hours already read, the hosted player's count after. A day appears once anyone watched the replay that day. */
+            replay_days: {
+                /**
+                 * Format: date
+                 * @description UTC day, `YYYY-MM-DD`.
+                 */
+                date?: string;
+                /** @description Minutes watched in the replay that day, all viewers together. */
+                watch_minutes?: number;
+            }[];
         };
         WebhookEndpoint: {
             /**
@@ -1706,7 +2107,7 @@ export interface components {
             /** @description Your own note. */
             description: string | null;
             /** @description Event types sent to this endpoint. */
-            events: ("stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold")[];
+            events: ("stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "interaction.closed" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold")[];
             /** @description True when subscribed to everything, including event types added later. */
             all_events: boolean;
             /** @description False: nothing is sent. */
@@ -1768,19 +2169,21 @@ export interface components {
         /** @description The body of every webhook. Headers: `webhook-id`, `webhook-timestamp`, `webhook-signature` (Standard Webhooks). */
         WebhookEvent: {
             /** @enum {string} */
-            type: "stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold" | "webhook.test";
+            type: "stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "interaction.closed" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold" | "webhook.test";
             /**
              * Format: date-time
              * @description When it happened.
              */
             timestamp: string;
-            /** @description For stream and recording events, the stream at that moment (`object: stream`). For `credit.low` and `credit.depleted`, your credit (`object: credit`). For `recordings.deletion_scheduled`, what will be deleted and when (`object: recordings_deletion`). For `balance.*` (postpaid accounts), the amount owed (`object: balance`). For `webhook.test`, the endpoint. */
+            /** @description For stream and recording events, the stream at that moment (`object: stream`). For `interaction.closed`, the Q&A or poll with its final counts (`object: interaction`). For `credit.low` and `credit.depleted`, your credit (`object: credit`). For `recordings.deletion_scheduled`, what will be deleted and when (`object: recordings_deletion`). For `balance.*` (postpaid accounts), the amount owed (`object: balance`). For `webhook.test`, the endpoint. */
             data: {
                 /** @enum {string} */
-                object: "stream" | "credit" | "recordings_deletion" | "balance" | "webhook_endpoint";
+                object: "stream" | "credit" | "recordings_deletion" | "balance" | "webhook_endpoint" | "interaction";
                 id?: string;
                 name?: string | null;
                 status?: string;
+                /** @description Stream events: the channel that started the stream, or null. */
+                channel_id?: string | null;
                 metadata?: {
                     [key: string]: unknown;
                 } | null;
@@ -1834,8 +2237,13 @@ export interface components {
                  * @description recordings.deletion_scheduled: when the recordings will be deleted.
                  */
                 delete_at?: string;
-                /** @description recordings.deletion_scheduled: true for the notice 24 hours before. */
+                /** @description recordings.deletion_scheduled: true for the notices 24 hours and 6 hours before. */
                 final_notice?: boolean;
+                /**
+                 * @description recordings.deletion_scheduled: `24` or `6` for the notices that many hours before; null for the first one.
+                 * @enum {integer|null}
+                 */
+                reminder_hours?: 24 | 6 | null;
                 /** @description recordings.deletion_scheduled: how many recordings. */
                 recordings?: number;
                 /** @description recordings.deletion_scheduled: their stream ids, newest first, up to 100. */
@@ -1886,18 +2294,25 @@ export interface components {
              */
             status: "pending" | "live" | "ended" | "expired" | "cancelled";
             /**
+             * @description The [channel](/channels) whose key started this stream. Null for streams you created with `POST /v1/streams`.
+             * @example chn_7q2m4b8c1d5e6f3k9x0a
+             */
+            channel_id: string | null;
+            /**
              * @description `abr_basic`: several qualities for viewers. `passthrough`: exactly what you send.
              * @enum {string}
              */
             profile: "abr_basic" | "passthrough";
             /** @description Whether an MP4 is made after the stream ends. */
             record: boolean;
+            /** @description After the end, the hosted player plays the recording to viewers, once it is ready and for as long as it is kept. See [Replay](/recordings#replay). */
+            replay: boolean;
             recording: components["schemas"]["Recording"];
             /** @description The ingest server is up. False for about a minute when a new server has to start. */
             node_ready: boolean;
             /** @description RTMP server URL for OBS or ffmpeg. Use with `stream_key`. */
             rtmp_url: string | null;
-            /** @description Signed HLS URL for your own player. Null once the stream is finished (there is no replay). Re-signed on every read. */
+            /** @description Signed HLS URL for your own player. Null once the stream is finished (the live video is gone; see `replay` and the recording). Re-signed on every read. */
             playback_url: string | null;
             /**
              * Format: date-time
@@ -1909,7 +2324,7 @@ export interface components {
              * @example https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7
              */
             embed_url: string;
-            /** @description Qualities viewers will get, e.g. `["source", "480p"]`. */
+            /** @description Qualities viewers get from a source at `max_ingest_resolution`, e.g. `["source", "480p"]`. An RTMP source smaller than declared gets only the qualities below its own, counted by the short side: a 720×1280 phone on a stream declared 1080 gets `source` and `480p`. */
             renditions: string[];
             /** @description The tallest video you declared you will send: 480, 720 or 1080. */
             max_ingest_resolution: number;
@@ -1922,6 +2337,7 @@ export interface components {
             player: components["schemas"]["PlayerSettings"];
             thumbnail: components["schemas"]["Thumbnail"];
             chat: components["schemas"]["ChatSettings"];
+            interactions: components["schemas"]["InteractionSettings"];
             /**
              * Format: date-time
              * @description While pending: when the reserved slot is released and the stream expires.
@@ -1975,6 +2391,8 @@ export interface components {
             max_resolution?: 480 | 720 | 1080;
             /** @description Make an MP4 after the stream ends. Default true. */
             record?: boolean;
+            /** @description After the end, the hosted player plays the recording. Default false. Needs `record`. */
+            replay?: boolean;
             /** @description Days to keep the MP4, 1–3650. Omit for the account default (30). Null: keep until deleted. */
             recording_retention_days?: number | null;
             /** @description Your own JSON, up to 2 KB. */
@@ -1984,17 +2402,146 @@ export interface components {
             player?: components["schemas"]["PlayerSettings"];
             thumbnail?: components["schemas"]["ThumbnailSettings"];
             chat?: components["schemas"]["ChatSettings"];
+            interactions?: components["schemas"]["InteractionSettings"];
         };
         /** @description Only these fields can change, in any status. Null clears a field; `metadata` is replaced whole. */
         UpdateStreamRequest: {
             /** @description Up to 100 characters. */
             name?: string | null;
+            /** @description Turn replay on or off, also after the end. Needs `record`. */
+            replay?: boolean;
             metadata?: {
                 [key: string]: unknown;
             } | null;
             player?: components["schemas"]["PlayerSettings"];
             thumbnail?: components["schemas"]["ThumbnailSettings"];
             chat?: components["schemas"]["ChatSettings"];
+            interactions?: components["schemas"]["InteractionSettings"];
+        };
+        /** @description The settings each of the channel’s streams starts with: the fields of `POST /v1/streams` without `name` and `profile`. On update, a field you send replaces the stored one, null removes it (back to the account default), one you leave out stays. A stream already on air keeps the settings it started with; change it with `PATCH /v1/streams/{id}`. */
+        ChannelDefaults: {
+            /**
+             * @description The tallest video you will send. Default 720.
+             * @enum {integer|null}
+             */
+            max_resolution?: 480 | 720 | 1080 | null;
+            /** @description Make an MP4 of each stream. Default true. */
+            record?: boolean | null;
+            /** @description Replay each stream on the hosted player after it ends. Default false. Between streams, the channel’s page plays the newest one. */
+            replay?: boolean | null;
+            /** @description Days to keep each MP4, 1–3650. Not set: the account default. */
+            recording_retention_days?: number | null;
+            /** @description Copied onto each stream. Up to 2 KB. */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+            player?: components["schemas"]["PlayerSettings"] | null;
+            thumbnail?: components["schemas"]["ThumbnailSettings"] | null;
+            /** @description Chat for each stream. `moderation_group` defaults to the channel id, so bans carry from one stream to the next. */
+            chat?: components["schemas"]["ChatSettings"] | null;
+        };
+        Channel: {
+            /**
+             * @description Channel id. Also the path of its hosted player page.
+             * @example chn_7q2m4b8c1d5e6f3k9x0a
+             */
+            id: string;
+            /**
+             * @description Always `channel`.
+             * @constant
+             */
+            object: "channel";
+            /** @description Your label, up to 100 characters. Each of the channel’s streams is named after it. */
+            name: string | null;
+            /**
+             * @description `active`, or `disabled`: the key is refused and the player page says unavailable.
+             * @enum {string}
+             */
+            status: "active" | "disabled";
+            /**
+             * @description Fixed for the life of the channel: it is part of `rtmp_url`.
+             * @enum {string}
+             */
+            profile: "abr_basic" | "passthrough";
+            /**
+             * @description RTMP server URL to save in OBS once. Use with `stream_key`.
+             * @example rtmp://rtmp.justonair.com:1935/abr-basic
+             */
+            rtmp_url: string;
+            /**
+             * @description The channel’s player page. It shows the stream on air, or a waiting page (with a countdown when `scheduled_at` is set).
+             * @example https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a
+             */
+            embed_url: string;
+            /**
+             * @description The channel’s stream on air right now, or null. Its `playback_url` is on `GET /v1/streams/{id}`.
+             * @example str_e1bzk3dxw9z9allei6n7
+             */
+            live_stream_id: string | null;
+            /**
+             * Format: date-time
+             * @description When the next stream is planned, for the waiting page’s countdown. Reserves nothing.
+             */
+            scheduled_at: string | null;
+            defaults: components["schemas"]["ChannelDefaults"];
+            /**
+             * Format: date-time
+             * @description When the key was last replaced.
+             */
+            stream_key_rotated_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description Set on the answer to a delete.
+             */
+            deleted_at: string | null;
+        };
+        /** @description A channel plus its key. Returned when it is created and when the key is replaced. Store them; they are never shown again. */
+        CreatedChannel: components["schemas"]["Channel"] & {
+            /** @description RTMP stream key, `{channel id}?key={secret}`. OBS: paste as Stream Key with `rtmp_url` as Server. Persistent: works for every stream of the channel until you replace it. */
+            stream_key: string;
+            /** @description WHIP endpoint for browsers and WebRTC encoders. Contains the secret. */
+            whip_url: string;
+        };
+        ChannelList: {
+            /**
+             * @description Always `list`.
+             * @constant
+             */
+            object: "list";
+            data: components["schemas"]["Channel"][];
+            /** @description More channels after the last one. Pass its id as `starting_after`. */
+            has_more: boolean;
+        };
+        CreateChannelRequest: {
+            /** @description Up to 100 characters. */
+            name?: string | null;
+            /**
+             * @description Default `abr_basic`. Cannot be changed later.
+             * @enum {string}
+             */
+            profile?: "abr_basic" | "passthrough";
+            defaults?: components["schemas"]["ChannelDefaults"];
+            /**
+             * Format: date-time
+             * @description When the next stream is planned (ISO 8601).
+             */
+            scheduled_at?: string | null;
+        };
+        UpdateChannelRequest: {
+            /** @description Up to 100 characters. Used from the next stream on. */
+            name?: string | null;
+            /**
+             * @description `disabled` refuses the key from now on (a stream on air keeps running); `active` turns it back on.
+             * @enum {string}
+             */
+            status?: "active" | "disabled";
+            defaults?: components["schemas"]["ChannelDefaults"];
+            /** Format: date-time */
+            scheduled_at?: string | null;
         };
         PlaybackToken: {
             /**
@@ -2023,7 +2570,7 @@ export interface components {
              * @example str_e1bzk3dxw9z9allei6n7
              */
             stream_id: string;
-            /** @description Signed link to the MP4 on the CDN. Downloading it counts as delivery. */
+            /** @description Signed link to the MP4 on the CDN, ending in `?download=1`: a browser saves the file instead of playing it. Downloading it counts as delivery. */
             url: string;
             /** @description MP4 size. */
             bytes: number;
@@ -2038,7 +2585,7 @@ export interface components {
              */
             object: "embed";
             /**
-             * @description Stream id. Also the folder of its video on the CDN.
+             * @description The stream. For a channel id: the channel’s stream on air, or the channel id itself while nothing is (status `pending`, the waiting page).
              * @example str_e1bzk3dxw9z9allei6n7
              */
             id: string;
@@ -2053,7 +2600,7 @@ export interface components {
             playback_url: string | null;
             /** Format: date-time */
             playback_url_expires_at: string | null;
-            /** @description Offer no quality taller than this (`player.max_height`). Null: all. */
+            /** @description Offer no quality above this, by its short side (`player.max_height`). Null: all. */
             max_height: number | null;
             /** Format: date-time */
             went_live_at: string | null;
@@ -2075,6 +2622,39 @@ export interface components {
                 /** @description Reactions are taken right now. */
                 reactions: boolean;
                 state: components["schemas"]["ChatState"];
+            } | null;
+            /** @description Whether to look for Q&A and polls. Null when they are off for this stream. What is open comes in `interactions` of `GET /v1/embed/{id}/chat`, also while chat itself is off. */
+            interactions: {
+                /** @description Always true when the block is there. */
+                enabled: boolean;
+            } | null;
+            /** @description After the end, when the owner turned `replay` on and the recording is ready: what to play (signed; the same for every viewer for a few hours). Null otherwise, also while the recording is still being made (then `poll_after_seconds` says when to ask again). */
+            replay: {
+                /** @description Signed URL of the replay, of the kind `type` says. Null on a members-only stream (`access: viewer_token`): each viewer gets theirs as `playback.replay_url` from their session. */
+                url: string | null;
+                /**
+                 * @description `hls`: an HLS master playlist with every recorded quality, played like the live stream (hls.js, or natively in Safari); seeking works. Recordings made since 1.14.0. `mp4`: the MP4, for any `<video>`; older recordings.
+                 * @enum {string}
+                 */
+                type: "hls" | "mp4";
+                /** Format: date-time */
+                expires_at: string | null;
+                duration_seconds: number | null;
+            } | null;
+            /**
+             * @description `public`: anyone with the link watches. `viewer_token`: members only (`player.require_viewer_token`): this read has no playback URL; open a session with a [viewer token](/viewer-tokens#members-only-streams) to get one.
+             * @enum {string}
+             */
+            access: "public" | "viewer_token";
+            /** @description Read by channel id: the channel, and when its next stream is planned. Null when read by stream id. */
+            channel: {
+                /**
+                 * @description Channel id. Also the path of its hosted player page.
+                 * @example chn_7q2m4b8c1d5e6f3k9x0a
+                 */
+                id: string;
+                /** Format: date-time */
+                scheduled_at: string | null;
             } | null;
         };
         /**
@@ -2103,6 +2683,73 @@ export interface components {
              * @description 24 hours after it was issued.
              */
             expires_at: string;
+            /** @description Who the viewer is, when the session was opened with a `viewer_token`. Null for an anonymous viewer. See [Viewer tokens](/viewer-tokens). */
+            viewer: {
+                /** @description Your id for this viewer (the token's `sub`). */
+                id: string;
+                /** @description The name chat shows for them (the token's `name`). Null: they pick a nickname. */
+                name: string | null;
+                /**
+                 * @description `viewer`, or `moderator` (then `moderator` below is their moderator session).
+                 * @enum {string}
+                 */
+                role: "viewer" | "moderator";
+            } | null;
+            /** @description With a viewer token whose `role` is `moderator`: their moderator session, as a moderator link would give. Null otherwise, and when you removed this moderator. */
+            moderator: components["schemas"]["ModeratorSession"] | null;
+            /** @description Members-only streams, with a viewer token: this viewer's own playback URLs. Null for streams anyone may watch (the embed read has the URL). */
+            playback: components["schemas"]["MemberPlayback"] | null;
+        };
+        /** @description One member's own playback URLs on a members-only stream. They stop working at `expires_at` (a few minutes, never past the viewer token's `exp`): renew them before, with `POST /v1/embed/{id}/playback`. */
+        MemberPlayback: {
+            /** @description The live HLS playlist, signed for this viewer. Null unless the stream is live. */
+            url: string | null;
+            /** @description The replay (HLS or MP4, as the embed read's `replay.type` says), signed for this viewer. Null unless the stream ended and its replay is ready. */
+            replay_url: string | null;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        MemberPlaybackRenewal: {
+            /**
+             * @description Always `member_playback`.
+             * @constant
+             */
+            object: "member_playback";
+            /** @description Null when the stream is not members only. */
+            playback: components["schemas"]["MemberPlayback"] | null;
+        };
+        /** @description One viewer known by a [viewer token](/viewer-tokens#attendance), and how long they watched this stream. */
+        Attendance: {
+            /**
+             * @description Always `attendance`.
+             * @constant
+             */
+            object: "attendance";
+            /** @description Your id for the viewer (the token's `sub`). */
+            viewer_id: string;
+            /** @description The token's `name`, the last one seen. */
+            name: string | null;
+            /** @description Time spent playing the stream live in the hosted player (paused and waiting time not counted). */
+            watch_seconds: number;
+            /** @description Time spent playing the replay after the end (paused time not counted). Not part of `watch_seconds`. */
+            replay_seconds: number;
+            /** Format: date-time */
+            first_seen_at: string;
+            /** Format: date-time */
+            last_seen_at: string;
+        };
+        AttendanceList: {
+            /**
+             * @description Always `list`.
+             * @constant
+             */
+            object: "list";
+            data: components["schemas"]["Attendance"][];
+            has_more: boolean;
+            /** @description Pass as `after` for the next page. */
+            next_after: string | null;
+            /** @description Viewers on the list in all. */
+            total: number;
         };
         /** @description A message as every viewer sees it. Always plain text: escape it, never render it as HTML. */
         ChatMessage: {
@@ -2122,6 +2769,8 @@ export interface components {
              * @enum {string|null}
              */
             role: "host" | "moderator" | null;
+            /** @description The nickname is the name from your [viewer token](/viewer-tokens): nobody else can post under it. Show a check mark. */
+            verified: boolean;
             /** Format: date-time */
             created_at: string;
         };
@@ -2159,13 +2808,313 @@ export interface components {
             reactions: {
                 [key: string]: number;
             };
+            /** @description Reactions on the video clock: totals per second of video for the last 60 seconds, oldest first, seconds with none left out. `at` is the second of the stream's `EXT-X-PROGRAM-DATE-TIME` the reacting viewers were watching (Unix seconds). Every read has the whole window and a second's total can still grow, so draw what you haven't drawn yet when your own picture reaches `at`: see [Reactions on the video clock](/chat#reactions-on-the-video-clock). Use `reactions` instead when you have no video clock. Empty while reactions are off. */
+            reaction_timeline: {
+                /** @description Unix seconds of the video (EXT-X-PROGRAM-DATE-TIME). */
+                at: number;
+                /** @description Reactions at that second, per emoji (estimated under load). */
+                reactions: {
+                    [key: string]: number;
+                };
+            }[];
             /** @description Send reaction batches only while your session's `u` is below `rate`, at most every `interval_seconds`. Null while reactions are off. */
             reaction_sampling: {
                 rate: number;
                 interval_seconds: number;
             } | null;
-            /** @description 2 while open or paused; longer otherwise. */
+            /** @description Q&A and polls viewers can see: the open ones, and polls closed in the last 5 minutes (to show the result), oldest opened first. `[]` when none. Null when interactions are off for this stream. Present also while chat is off. */
+            interactions: components["schemas"]["PublicInteraction"][] | null;
+            /** @description 2 while open or paused, or while interactions are on; longer otherwise. */
             poll_after_seconds: number;
+        };
+        /** @description A Q&A or poll as viewers see it. Show a Q&A's question box, or a poll's card, while `state` is `open`; a closed poll shows its result if `tally` is there. */
+        PublicInteraction: {
+            /** @description `ixn_…`. */
+            id: string;
+            /** @enum {string} */
+            type: "qna" | "poll";
+            /**
+             * @description `closed` only for a poll kept to show its result.
+             * @enum {string}
+             */
+            state: "open" | "closed";
+            /** @description What the host asks. A poll always has one; a Q&A may not. */
+            prompt: string | null;
+            /** Format: date-time */
+            opened_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it closes by itself; null: when the host closes it.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            /** @description Poll only. */
+            options?: components["schemas"]["PollOption"][];
+            /**
+             * @description Poll only: the owner's `results`. `live`: the count shows while open. `on_close`: once closed. `hidden`: only the owner sees it.
+             * @enum {string}
+             */
+            results_mode?: "live" | "on_close" | "hidden";
+            /** @description Poll only: answers per option id, every option listed. Null while `results_mode` hides the result, or always when the stream's `show_vote_counts` is false. */
+            tally?: {
+                [key: string]: number;
+            } | null;
+            /** @description Poll only: everyone who answered. Null with `tally`. */
+            total?: number | null;
+            /** @description Poll only: whole percentages per option id that add up to 100 (all 0 before the first answer). There whenever the result shows, also when `show_vote_counts` hides the counts; null while `results_mode` hides the result. */
+            shares?: {
+                [key: string]: number;
+            } | null;
+        };
+        PollOption: {
+            /** @description `opt_1` … `opt_6`, in order. */
+            id: string;
+            /** @description 1–60 characters. */
+            label: string;
+        };
+        QuestionCounts: {
+            total: number;
+            new: number;
+            picked: number;
+            answered: number;
+            dismissed: number;
+        };
+        /** @description A Q&A or poll as you see it. Create one before or during the stream; open it when you want viewers to see it. */
+        Interaction: {
+            /**
+             * @description Always `interaction`.
+             * @constant
+             */
+            object: "interaction";
+            /** @description `ixn_…`. */
+            id: string;
+            /**
+             * @description Stream id. Also the folder of its video on the CDN.
+             * @example str_e1bzk3dxw9z9allei6n7
+             */
+            stream_id: string;
+            /**
+             * @description `qna`: viewers send questions, you pick them. `poll`: viewers pick one option.
+             * @enum {string}
+             */
+            type: "qna" | "poll";
+            /**
+             * @description `draft`: only you see it. `open`: viewers see it. `closed`: for good.
+             * @enum {string}
+             */
+            state: "draft" | "open" | "closed";
+            /** @description Up to 200 characters. */
+            prompt: string | null;
+            /** @description Poll: 2–6 options. Null for a Q&A. */
+            options: components["schemas"]["PollOption"][] | null;
+            /**
+             * @description Poll: when viewers see the count (`live`, `on_close`, `hidden`). Null for a Q&A.
+             * @enum {string|null}
+             */
+            results: "live" | "on_close" | "hidden" | null;
+            /**
+             * Format: date-time
+             * @description When it closes by itself. Null: when you close it.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            opened_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            /**
+             * @description `owner`: you closed it. `expired`: `closes_at` passed. `stream_ended`: 10 minutes after the stream ended.
+             * @enum {string|null}
+             */
+            close_reason: "owner" | "expired" | "stream_ended" | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Q&A: questions per status. Null for a poll. */
+            questions: components["schemas"]["QuestionCounts"] | null;
+            /** @description Poll: answers per option id, every option listed (always, whatever `results`). Null for a Q&A. */
+            tallies: {
+                [key: string]: number;
+            } | null;
+            /** @description Poll: everyone who answered, banned viewers left out. Null for a Q&A. */
+            response_count: number | null;
+        };
+        InteractionList: {
+            /**
+             * @description Always `list`.
+             * @constant
+             */
+            object: "list";
+            data: components["schemas"]["Interaction"][];
+            has_more: boolean;
+        };
+        /** @description A viewer's question as you see it, with what we know about the sender (never the IP). */
+        Question: {
+            /**
+             * @description Always `question`.
+             * @constant
+             */
+            object: "question";
+            /** @description `qst_…`. */
+            id: string;
+            interaction_id: string;
+            /** @description Position on the stream's one sequence (shared with chat). The question list's cursor. */
+            seq: number;
+            /** @description Changes with every status change. The event feed's cursor. */
+            updated_seq: number;
+            /** @description 1–300 characters. */
+            text: string;
+            nickname: string;
+            /**
+             * @description `new` until you pick it, answer it or dismiss it.
+             * @enum {string}
+             */
+            status: "new" | "picked" | "answered" | "dismissed";
+            /** Format: date-time */
+            status_changed_at: string | null;
+            /** @description The viewer session (ban by it). */
+            session_id: string;
+            /** @description Your id for the viewer, when they came with a [viewer token](/viewer-tokens). */
+            viewer_id: string | null;
+            /** @description The name came from a viewer token. */
+            verified: boolean;
+            /** @description 6 characters derived from the viewer's address. */
+            fingerprint: string | null;
+            /** @description IPv4 /24 or IPv6 /48, never the address. */
+            network: string | null;
+            country: string | null;
+            asn: string | null;
+            /** @description Hit the word filter. */
+            filtered: boolean;
+            /** @description Sent by a banned viewer. */
+            shadow: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        QuestionList: {
+            /**
+             * @description Always `list`.
+             * @constant
+             */
+            object: "list";
+            data: components["schemas"]["Question"][];
+            /** @description Pass as `after` next time. */
+            next_after: number;
+            has_more: boolean;
+        };
+        /** @description What the viewer sent, as taken. A banned viewer, or a question caught by the word filter, gets the same answer. */
+        AskedQuestion: {
+            /**
+             * @description Always `question`.
+             * @constant
+             */
+            object: "question";
+            id: string;
+            interaction_id: string;
+            text: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description The answer, stored. Sending another option changes it. */
+        PollAnswer: {
+            /**
+             * @description Always `interaction_response`.
+             * @constant
+             */
+            object: "interaction_response";
+            interaction_id: string;
+            option_ids: string[];
+        };
+        /** @description One voter's answer to a poll. */
+        InteractionResponse: {
+            /**
+             * @description Always `interaction_response`.
+             * @constant
+             */
+            object: "interaction_response";
+            interaction_id: string;
+            /** @description `v:` and your viewer id for a viewer-token session, else `b:` and the browser's random id. */
+            voter: string;
+            /** @description Your id for the viewer, for a viewer-token session. */
+            viewer_id: string | null;
+            option_ids: string[];
+            /** @description From a banned viewer: not counted. */
+            shadow: boolean;
+            fingerprint: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When they last changed it.
+             */
+            updated_at: string;
+        };
+        InteractionResponseList: {
+            /**
+             * @description Always `list`.
+             * @constant
+             */
+            object: "list";
+            data: components["schemas"]["InteractionResponse"][];
+            /** @description Pass as `after` next time. */
+            next_after: string | null;
+            has_more: boolean;
+        };
+        /** @description Everything that changed in the stream's room after a cursor: new and changed messages and questions on one sequence, plus the room as it is now. One request every 2 s covers chat, Q&A and polls. */
+        RoomEvents: {
+            /**
+             * @description Always `room_events`.
+             * @constant
+             */
+            object: "room_events";
+            /**
+             * @description Stream id. Also the folder of its video on the CDN.
+             * @example str_e1bzk3dxw9z9allei6n7
+             */
+            stream_id: string;
+            room: {
+                chat_state: components["schemas"]["ChatState"];
+                /**
+                 * @description `open`: viewers can take part. `closed`: before the start (new accounts) or 10 minutes after the end. `off`: the hosted player is off.
+                 * @enum {string}
+                 */
+                window: "open" | "closed" | "off";
+                interactions_enabled: boolean;
+                slow_mode_seconds: number;
+                effective_slow_mode_seconds: number;
+                slow_mode_auto: boolean;
+                paused: boolean;
+                pinned_message_id: string | null;
+                /** Format: date-time */
+                cleared_at: string | null;
+                moderation_group: string | null;
+                busy: boolean;
+                reactions: {
+                    recent?: {
+                        [key: string]: number;
+                    };
+                    total?: {
+                        [key: string]: number;
+                    };
+                };
+                totals: {
+                    messages_posted?: number;
+                    messages_shown?: number;
+                };
+                /** @description Open ones, and those closed in the last 10 minutes. */
+                interactions: components["schemas"]["Interaction"][];
+            };
+            /** @description Changed after `after`, in `updated_seq` order. A deleted message comes again with `deleted_at`; a question again with its new `status`. */
+            items: ({
+                /** @enum {string} */
+                type: "message" | "question";
+                updated_seq: number;
+            } & {
+                [key: string]: unknown;
+            })[];
+            /** @description Pass as `after` next time. */
+            next_after: number;
+            /** @description More after this page: ask again at once. */
+            has_more: boolean;
         };
         /** @description A message as the owner sees it: everything, including what viewers never see and why. Never the viewer's IP address. */
         ChatOwnerMessage: {
@@ -2185,12 +3134,16 @@ export interface components {
              * @enum {string|null}
              */
             role: "host" | "moderator" | null;
+            /** @description The nickname is the name from your [viewer token](/viewer-tokens): nobody else can post under it. Show a check mark. */
+            verified: boolean;
             /** Format: date-time */
             created_at: string;
             /** @description Position in this stream's chat, from 1. The feed's cursor. */
             seq: number;
             /** @description The viewer session (ban by it). Null on your own posts. */
             session_id: string | null;
+            /** @description Your id for the viewer, when they came with a [viewer token](/viewer-tokens) (ban by it). Null otherwise. */
+            viewer_id: string | null;
             /** @description 6 characters derived from the viewer's address: the same fingerprint under a new nickname is probably the same person. */
             fingerprint: string | null;
             /** @description The viewer's network, never the address: IPv4 /24 (`85.105.12.0/24`) or IPv6 /48. */
@@ -2288,7 +3241,11 @@ export interface components {
              */
             scope: "stream" | "group";
             moderation_group: string | null;
+            /** @description The banned session; null when the ban is by `viewer_id`. */
             session_id: string | null;
+            /** @description Your id for the viewer ([viewer tokens](/viewer-tokens)): banned on every device. Null for anonymous viewers. */
+            viewer_id: string | null;
+            /** @description The banned address, as a fingerprint. Null for a ban by `viewer_id`: people behind the same address are not banned with them. */
             fingerprint: string | null;
             /** @description Their nickname when banned. */
             nickname: string | null;
@@ -2314,7 +3271,7 @@ export interface components {
             data: components["schemas"]["ChatBan"][];
             has_more: boolean;
         };
-        /** @description Someone you invited to moderate by link. See [Moderators](/chat#moderators). */
+        /** @description Someone you invited to moderate by link, or whom your [viewer token](/viewer-tokens) made a moderator. See [Moderators](/chat#moderators). */
         ChatModerator: {
             /**
              * @description Always `chat_moderator`.
@@ -2357,6 +3314,8 @@ export interface components {
              * @description Their last moderation request (to the minute).
              */
             last_seen_at: string | null;
+            /** @description Made a moderator by a viewer token: your id for them. They stay one for a day after each sign-in. Null for a moderator invited by link. */
+            viewer_id: string | null;
             /** Format: date-time */
             created_at: string;
             /** @description Only in the answer to creating them: the single-use link, `https://play.joacdn.com/{id}/chat#mod=…`. Send it privately; whoever opens it first becomes this moderator. */
@@ -2417,7 +3376,7 @@ export interface components {
              * @example 0.016790
              */
             low_balance_threshold_usd: string;
-            /** @description Email when the 7 days at zero balance start, and 24 hours before recordings are deleted. Default true. */
+            /** @description Email when the 7 days at zero balance start, then 24 hours and 6 hours before recordings are deleted. Default true. */
             recording_deletion_email: boolean;
             /** @description Postpaid accounts: email when the balance goes below zero, every 14 days while it stays there, and when the amount owed passes 100, 500 and 1,000 USD. Default true. */
             balance_statement_email: boolean;
@@ -2509,6 +3468,8 @@ export interface operations {
                 /** @description Id of the last stream on the previous page. */
                 starting_after?: string;
                 status?: "pending" | "live" | "ended" | "expired" | "cancelled";
+                /** @description Only the streams of this channel. */
+                channel_id?: string;
             };
             header?: never;
             path?: never;
@@ -2522,6 +3483,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "object": "stream",
+                     *           "name": "Friday show",
+                     *           "status": "live",
+                     *           "channel_id": null,
+                     *           "profile": "abr_basic",
+                     *           "record": true,
+                     *           "replay": false,
+                     *           "recording": {
+                     *             "status": "recording",
+                     *             "bytes": null,
+                     *             "stored_bytes": null,
+                     *             "duration_seconds": null,
+                     *             "retention_days": 30,
+                     *             "ready_at": null,
+                     *             "delete_at": null,
+                     *             "delete_reason": null,
+                     *             "deleted_at": null
+                     *           },
+                     *           "node_ready": true,
+                     *           "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *           "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *           "playback_url_expires_at": "2026-10-09T20:30:00.000Z",
+                     *           "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *           "renditions": [
+                     *             "source",
+                     *             "480p"
+                     *           ],
+                     *           "max_ingest_resolution": 720,
+                     *           "max_duration_seconds": 14400,
+                     *           "metadata": {
+                     *             "show_id": "fri-42"
+                     *           },
+                     *           "player": {
+                     *             "enabled": true,
+                     *             "show_name": true,
+                     *             "require_viewer_token": false,
+                     *             "max_height": null,
+                     *             "watch_minutes_limit": null,
+                     *             "allowed_domains": [],
+                     *             "closed_at": null
+                     *           },
+                     *           "thumbnail": {
+                     *             "public": false,
+                     *             "url": "https://live.joacdn.com/bcdn_token=HS256-...&expires=1791576000/str_e1bzk3dxw9z9allei6n7/thumbs/latest.jpg",
+                     *             "captured_at": "2026-10-09T18:41:00.000Z",
+                     *             "public_url": null
+                     *           },
+                     *           "chat": {
+                     *             "enabled": true,
+                     *             "reactions": true,
+                     *             "moderation_group": null,
+                     *             "host_name": null,
+                     *             "visible_after_end": false,
+                     *             "builtin_word_filter": true
+                     *           },
+                     *           "interactions": {
+                     *             "enabled": true,
+                     *             "show_vote_counts": true
+                     *           },
+                     *           "reservation_expires_at": null,
+                     *           "reservation_expires_in_seconds": null,
+                     *           "created_at": "2026-10-09T18:00:00.000Z",
+                     *           "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *           "ended_at": null,
+                     *           "end_reason": null,
+                     *           "ingest": {
+                     *             "width": 1280,
+                     *             "height": 720,
+                     *             "kbps": 2710,
+                     *             "observed_at": "2026-10-09T18:41:58.000Z",
+                     *             "limit_warning": null,
+                     *             "keyframe_interval_seconds": 2,
+                     *             "keyframe_warning": false
+                     *           },
+                     *           "viewers_now": 118
+                     *         }
+                     *       ],
+                     *       "has_more": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["StreamList"];
                 };
             };
@@ -2531,6 +3578,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2540,6 +3596,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2549,6 +3614,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2566,6 +3640,20 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Friday show",
+                 *       "max_resolution": 720,
+                 *       "replay": true,
+                 *       "metadata": {
+                 *         "show_id": "fri-42"
+                 *       },
+                 *       "chat": {
+                 *         "enabled": true,
+                 *         "reactions": true
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["CreateStreamRequest"];
             };
         };
@@ -2576,6 +3664,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "object": "stream",
+                     *       "name": "Friday show",
+                     *       "status": "pending",
+                     *       "channel_id": null,
+                     *       "profile": "abr_basic",
+                     *       "record": true,
+                     *       "replay": false,
+                     *       "recording": null,
+                     *       "node_ready": true,
+                     *       "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *       "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *       "playback_url_expires_at": "2026-10-09T20:30:00.000Z",
+                     *       "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *       "renditions": [
+                     *         "source",
+                     *         "480p"
+                     *       ],
+                     *       "max_ingest_resolution": 720,
+                     *       "max_duration_seconds": 14400,
+                     *       "metadata": {
+                     *         "show_id": "fri-42"
+                     *       },
+                     *       "player": {
+                     *         "enabled": true,
+                     *         "show_name": true,
+                     *         "require_viewer_token": false,
+                     *         "max_height": null,
+                     *         "watch_minutes_limit": null,
+                     *         "allowed_domains": [],
+                     *         "closed_at": null
+                     *       },
+                     *       "thumbnail": {
+                     *         "public": false,
+                     *         "url": null,
+                     *         "captured_at": null,
+                     *         "public_url": null
+                     *       },
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "moderation_group": null,
+                     *         "host_name": null,
+                     *         "visible_after_end": false,
+                     *         "builtin_word_filter": true
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true,
+                     *         "show_vote_counts": true
+                     *       },
+                     *       "reservation_expires_at": "2026-10-09T18:30:00.000Z",
+                     *       "reservation_expires_in_seconds": 1800,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "went_live_at": null,
+                     *       "ended_at": null,
+                     *       "end_reason": null,
+                     *       "ingest": null,
+                     *       "stream_key": "str_e1bzk3dxw9z9allei6n7?key=...",
+                     *       "whip_url": "https://ingest-1.justonair.com:3334/abr-basic/str_e1bzk3dxw9z9allei6n7?direction=whip&key=..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["CreatedStream"];
                 };
             };
@@ -2585,6 +3736,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2594,6 +3754,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2603,6 +3772,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "insufficient_credit",
+                     *         "message": "Credit balance 0.42 USD is below the 1.00 USD minimum.",
+                     *         "details": {
+                     *           "balance_usd": "0.42",
+                     *           "required_usd": "1.00"
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2612,6 +3794,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2621,24 +3812,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "idempotency_key_reused",
+                     *         "message": "This Idempotency-Key was already used with a different request body.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description An account limit: `limit_pending_streams`, `limit_creation_rate`, `limit_ingest_hours`, `limit_resolution`. */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "limit_pending_streams",
+                     *         "message": "At most 2 streams may be waiting to go live at once. Start or delete one first.",
+                     *         "details": {
+                     *           "limit": 2,
+                     *           "current": 2
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description No ingest capacity right now (`no_capacity`). Retry shortly. */
             503: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "no_capacity",
+                     *         "message": "No ingest capacity is available right now. Retry shortly.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2662,6 +3888,111 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "object": "stream",
+                     *       "name": "Friday show",
+                     *       "status": "live",
+                     *       "channel_id": null,
+                     *       "profile": "abr_basic",
+                     *       "record": true,
+                     *       "replay": false,
+                     *       "recording": {
+                     *         "status": "recording",
+                     *         "bytes": null,
+                     *         "stored_bytes": null,
+                     *         "duration_seconds": null,
+                     *         "retention_days": 30,
+                     *         "ready_at": null,
+                     *         "delete_at": null,
+                     *         "delete_reason": null,
+                     *         "deleted_at": null
+                     *       },
+                     *       "node_ready": true,
+                     *       "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *       "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *       "playback_url_expires_at": "2026-10-09T20:30:00.000Z",
+                     *       "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *       "renditions": [
+                     *         "source",
+                     *         "480p"
+                     *       ],
+                     *       "max_ingest_resolution": 720,
+                     *       "max_duration_seconds": 14400,
+                     *       "metadata": {
+                     *         "show_id": "fri-42"
+                     *       },
+                     *       "player": {
+                     *         "enabled": true,
+                     *         "show_name": true,
+                     *         "require_viewer_token": false,
+                     *         "max_height": null,
+                     *         "watch_minutes_limit": null,
+                     *         "allowed_domains": [],
+                     *         "closed_at": null
+                     *       },
+                     *       "thumbnail": {
+                     *         "public": false,
+                     *         "url": "https://live.joacdn.com/bcdn_token=HS256-...&expires=1791576000/str_e1bzk3dxw9z9allei6n7/thumbs/latest.jpg",
+                     *         "captured_at": "2026-10-09T18:41:00.000Z",
+                     *         "public_url": null
+                     *       },
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "moderation_group": null,
+                     *         "host_name": null,
+                     *         "visible_after_end": false,
+                     *         "builtin_word_filter": true
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true,
+                     *         "show_vote_counts": true
+                     *       },
+                     *       "reservation_expires_at": null,
+                     *       "reservation_expires_in_seconds": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *       "ended_at": null,
+                     *       "end_reason": null,
+                     *       "ingest": {
+                     *         "width": 1280,
+                     *         "height": 720,
+                     *         "kbps": 2710,
+                     *         "observed_at": "2026-10-09T18:41:58.000Z",
+                     *         "limit_warning": null,
+                     *         "keyframe_interval_seconds": 2,
+                     *         "keyframe_warning": false
+                     *       },
+                     *       "viewers_now": 118,
+                     *       "cost": {
+                     *         "total_usd": "0.122000",
+                     *         "delivery_bytes": 1912602624,
+                     *         "delivery_usd": "0.053400",
+                     *         "delivery_counted_until": "2026-10-09T18:00:00.000Z",
+                     *         "ingest_seconds": 2206,
+                     *         "ingest_usd": "0.110300",
+                     *         "storage_gb_hours": 0,
+                     *         "storage_usd": "0.000000"
+                     *       },
+                     *       "viewers": {
+                     *         "now": {
+                     *           "watching": 118,
+                     *           "waiting": 0,
+                     *           "buffering_pct": 0.8,
+                     *           "measured_at": "2026-10-09T18:42:00.000Z",
+                     *           "exact": true
+                     *         },
+                     *         "peak": 131,
+                     *         "peak_at": "2026-10-09T18:31:00.000Z",
+                     *         "watch_minutes": 2140,
+                     *         "source": "player",
+                     *         "cdn_counted_until": "2026-10-09T18:00:00.000Z",
+                     *         "replay_watch_minutes": 0
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stream"];
                 };
             };
@@ -2671,6 +4002,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2680,6 +4020,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2689,6 +4038,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2712,6 +4070,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "object": "stream",
+                     *       "name": "Friday show",
+                     *       "status": "ended",
+                     *       "channel_id": null,
+                     *       "profile": "abr_basic",
+                     *       "record": true,
+                     *       "replay": false,
+                     *       "recording": {
+                     *         "status": "processing",
+                     *         "bytes": null,
+                     *         "stored_bytes": null,
+                     *         "duration_seconds": null,
+                     *         "retention_days": 30,
+                     *         "ready_at": null,
+                     *         "delete_at": null,
+                     *         "delete_reason": null,
+                     *         "deleted_at": null
+                     *       },
+                     *       "node_ready": true,
+                     *       "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *       "playback_url": null,
+                     *       "playback_url_expires_at": null,
+                     *       "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *       "renditions": [
+                     *         "source",
+                     *         "480p"
+                     *       ],
+                     *       "max_ingest_resolution": 720,
+                     *       "max_duration_seconds": 14400,
+                     *       "metadata": {
+                     *         "show_id": "fri-42"
+                     *       },
+                     *       "player": {
+                     *         "enabled": true,
+                     *         "show_name": true,
+                     *         "require_viewer_token": false,
+                     *         "max_height": null,
+                     *         "watch_minutes_limit": null,
+                     *         "allowed_domains": [],
+                     *         "closed_at": null
+                     *       },
+                     *       "thumbnail": {
+                     *         "public": false,
+                     *         "url": "https://live.joacdn.com/bcdn_token=HS256-...&expires=1791576000/str_e1bzk3dxw9z9allei6n7/thumbs/latest.jpg",
+                     *         "captured_at": "2026-10-09T18:41:00.000Z",
+                     *         "public_url": null
+                     *       },
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "moderation_group": null,
+                     *         "host_name": null,
+                     *         "visible_after_end": false,
+                     *         "builtin_word_filter": true
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true,
+                     *         "show_vote_counts": true
+                     *       },
+                     *       "reservation_expires_at": null,
+                     *       "reservation_expires_in_seconds": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *       "ended_at": "2026-10-09T19:02:40.000Z",
+                     *       "end_reason": "deleted",
+                     *       "ingest": null,
+                     *       "viewers_now": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stream"];
                 };
             };
@@ -2721,6 +4151,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2730,6 +4169,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2739,6 +4187,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2756,6 +4213,17 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Friday show (moved)",
+                 *       "player": {
+                 *         "allowed_domains": [
+                 *           "example.com",
+                 *           "*.example.com"
+                 *         ]
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["UpdateStreamRequest"];
             };
         };
@@ -2766,6 +4234,111 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "object": "stream",
+                     *       "name": "Friday show",
+                     *       "status": "live",
+                     *       "channel_id": null,
+                     *       "profile": "abr_basic",
+                     *       "record": true,
+                     *       "replay": false,
+                     *       "recording": {
+                     *         "status": "recording",
+                     *         "bytes": null,
+                     *         "stored_bytes": null,
+                     *         "duration_seconds": null,
+                     *         "retention_days": 30,
+                     *         "ready_at": null,
+                     *         "delete_at": null,
+                     *         "delete_reason": null,
+                     *         "deleted_at": null
+                     *       },
+                     *       "node_ready": true,
+                     *       "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *       "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *       "playback_url_expires_at": "2026-10-09T20:30:00.000Z",
+                     *       "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *       "renditions": [
+                     *         "source",
+                     *         "480p"
+                     *       ],
+                     *       "max_ingest_resolution": 720,
+                     *       "max_duration_seconds": 14400,
+                     *       "metadata": {
+                     *         "show_id": "fri-42"
+                     *       },
+                     *       "player": {
+                     *         "enabled": true,
+                     *         "show_name": true,
+                     *         "require_viewer_token": false,
+                     *         "max_height": null,
+                     *         "watch_minutes_limit": null,
+                     *         "allowed_domains": [],
+                     *         "closed_at": null
+                     *       },
+                     *       "thumbnail": {
+                     *         "public": false,
+                     *         "url": "https://live.joacdn.com/bcdn_token=HS256-...&expires=1791576000/str_e1bzk3dxw9z9allei6n7/thumbs/latest.jpg",
+                     *         "captured_at": "2026-10-09T18:41:00.000Z",
+                     *         "public_url": null
+                     *       },
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "moderation_group": null,
+                     *         "host_name": null,
+                     *         "visible_after_end": false,
+                     *         "builtin_word_filter": true
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true,
+                     *         "show_vote_counts": true
+                     *       },
+                     *       "reservation_expires_at": null,
+                     *       "reservation_expires_in_seconds": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *       "ended_at": null,
+                     *       "end_reason": null,
+                     *       "ingest": {
+                     *         "width": 1280,
+                     *         "height": 720,
+                     *         "kbps": 2710,
+                     *         "observed_at": "2026-10-09T18:41:58.000Z",
+                     *         "limit_warning": null,
+                     *         "keyframe_interval_seconds": 2,
+                     *         "keyframe_warning": false
+                     *       },
+                     *       "viewers_now": 118,
+                     *       "cost": {
+                     *         "total_usd": "0.122000",
+                     *         "delivery_bytes": 1912602624,
+                     *         "delivery_usd": "0.053400",
+                     *         "delivery_counted_until": "2026-10-09T18:00:00.000Z",
+                     *         "ingest_seconds": 2206,
+                     *         "ingest_usd": "0.110300",
+                     *         "storage_gb_hours": 0,
+                     *         "storage_usd": "0.000000"
+                     *       },
+                     *       "viewers": {
+                     *         "now": {
+                     *           "watching": 118,
+                     *           "waiting": 0,
+                     *           "buffering_pct": 0.8,
+                     *           "measured_at": "2026-10-09T18:42:00.000Z",
+                     *           "exact": true
+                     *         },
+                     *         "peak": 131,
+                     *         "peak_at": "2026-10-09T18:31:00.000Z",
+                     *         "watch_minutes": 2140,
+                     *         "source": "player",
+                     *         "cdn_counted_until": "2026-10-09T18:00:00.000Z",
+                     *         "replay_watch_minutes": 0
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stream"];
                 };
             };
@@ -2775,6 +4348,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2784,6 +4366,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2793,6 +4384,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2802,6 +4402,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2825,6 +4434,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "object": "stream",
+                     *       "name": "Friday show",
+                     *       "status": "pending",
+                     *       "channel_id": null,
+                     *       "profile": "abr_basic",
+                     *       "record": true,
+                     *       "replay": false,
+                     *       "recording": null,
+                     *       "node_ready": true,
+                     *       "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *       "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *       "playback_url_expires_at": "2026-10-09T20:30:00.000Z",
+                     *       "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *       "renditions": [
+                     *         "source",
+                     *         "480p"
+                     *       ],
+                     *       "max_ingest_resolution": 720,
+                     *       "max_duration_seconds": 14400,
+                     *       "metadata": {
+                     *         "show_id": "fri-42"
+                     *       },
+                     *       "player": {
+                     *         "enabled": true,
+                     *         "show_name": true,
+                     *         "require_viewer_token": false,
+                     *         "max_height": null,
+                     *         "watch_minutes_limit": null,
+                     *         "allowed_domains": [],
+                     *         "closed_at": null
+                     *       },
+                     *       "thumbnail": {
+                     *         "public": false,
+                     *         "url": null,
+                     *         "captured_at": null,
+                     *         "public_url": null
+                     *       },
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "moderation_group": null,
+                     *         "host_name": null,
+                     *         "visible_after_end": false,
+                     *         "builtin_word_filter": true
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true,
+                     *         "show_vote_counts": true
+                     *       },
+                     *       "reservation_expires_at": "2026-10-09T18:30:00.000Z",
+                     *       "reservation_expires_in_seconds": 1800,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "went_live_at": null,
+                     *       "ended_at": null,
+                     *       "end_reason": null,
+                     *       "ingest": null,
+                     *       "stream_key": "str_e1bzk3dxw9z9allei6n7?key=...",
+                     *       "whip_url": "https://ingest-1.justonair.com:3334/abr-basic/str_e1bzk3dxw9z9allei6n7?direction=whip&key=..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["CreatedStream"];
                 };
             };
@@ -2834,6 +4506,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2843,6 +4524,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2852,6 +4542,750 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "stream_not_pending",
+                     *         "message": "The stream key can only be replaced before the stream goes live (status: live).",
+                     *         "details": {
+                     *           "status": "live"
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChannels: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Id of the last channel on the previous page. */
+                starting_after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "chn_7q2m4b8c1d5e6f3k9x0a",
+                     *           "object": "channel",
+                     *           "name": "Sunday service",
+                     *           "status": "active",
+                     *           "profile": "abr_basic",
+                     *           "rtmp_url": "rtmp://rtmp.justonair.com:1935/abr-basic",
+                     *           "embed_url": "https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a",
+                     *           "live_stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "scheduled_at": "2026-10-11T08:00:00.000Z",
+                     *           "defaults": {
+                     *             "max_resolution": 1080,
+                     *             "recording_retention_days": 90,
+                     *             "chat": {
+                     *               "enabled": true,
+                     *               "reactions": true
+                     *             }
+                     *           },
+                     *           "stream_key_rotated_at": null,
+                     *           "created_at": "2026-10-09T12:00:00.000Z",
+                     *           "updated_at": "2026-10-09T12:00:00.000Z",
+                     *           "deleted_at": null
+                     *         }
+                     *       ],
+                     *       "has_more": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChannelList"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Account pending approval or suspended (`account_pending`, `tenant_suspended`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Sunday service",
+                 *       "defaults": {
+                 *         "max_resolution": 1080,
+                 *         "recording_retention_days": 90,
+                 *         "chat": {
+                 *           "enabled": true,
+                 *           "reactions": true
+                 *         }
+                 *       },
+                 *       "scheduled_at": "2026-10-11T08:00:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description Created. Store `stream_key` and `whip_url` now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "object": "channel",
+                     *       "name": "Sunday service",
+                     *       "status": "active",
+                     *       "profile": "abr_basic",
+                     *       "rtmp_url": "rtmp://rtmp.justonair.com:1935/abr-basic",
+                     *       "embed_url": "https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "live_stream_id": null,
+                     *       "scheduled_at": "2026-10-11T08:00:00.000Z",
+                     *       "defaults": {
+                     *         "max_resolution": 1080,
+                     *         "recording_retention_days": 90,
+                     *         "chat": {
+                     *           "enabled": true,
+                     *           "reactions": true
+                     *         }
+                     *       },
+                     *       "stream_key_rotated_at": null,
+                     *       "created_at": "2026-10-09T12:00:00.000Z",
+                     *       "updated_at": "2026-10-09T12:00:00.000Z",
+                     *       "deleted_at": null,
+                     *       "stream_key": "chn_7q2m4b8c1d5e6f3k9x0a?key=...",
+                     *       "whip_url": "https://rtmp.justonair.com:3334/abr-basic/chn_7q2m4b8c1d5e6f3k9x0a?direction=whip&key=..."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreatedChannel"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Account pending approval or suspended (`account_pending`, `tenant_suspended`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An account limit: `limit_channels`, `limit_resolution`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "limit_channels",
+                     *         "message": "At most 3 channels per account. Delete one first.",
+                     *         "details": {
+                     *           "limit": 3,
+                     *           "current": 3
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No ingest capacity right now (`no_capacity`). Retry shortly. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "no_capacity",
+                     *         "message": "No ingest capacity is available right now. Retry shortly.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "object": "channel",
+                     *       "name": "Sunday service",
+                     *       "status": "active",
+                     *       "profile": "abr_basic",
+                     *       "rtmp_url": "rtmp://rtmp.justonair.com:1935/abr-basic",
+                     *       "embed_url": "https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "live_stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "scheduled_at": "2026-10-11T08:00:00.000Z",
+                     *       "defaults": {
+                     *         "max_resolution": 1080,
+                     *         "recording_retention_days": 90,
+                     *         "chat": {
+                     *           "enabled": true,
+                     *           "reactions": true
+                     *         }
+                     *       },
+                     *       "stream_key_rotated_at": null,
+                     *       "created_at": "2026-10-09T12:00:00.000Z",
+                     *       "updated_at": "2026-10-09T12:00:00.000Z",
+                     *       "deleted_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Account pending approval or suspended (`account_pending`, `tenant_suspended`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel, with `deleted_at`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "object": "channel",
+                     *       "name": "Sunday service",
+                     *       "status": "active",
+                     *       "profile": "abr_basic",
+                     *       "rtmp_url": "rtmp://rtmp.justonair.com:1935/abr-basic",
+                     *       "embed_url": "https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "live_stream_id": null,
+                     *       "scheduled_at": "2026-10-11T08:00:00.000Z",
+                     *       "defaults": {
+                     *         "max_resolution": 1080,
+                     *         "recording_retention_days": 90,
+                     *         "chat": {
+                     *           "enabled": true,
+                     *           "reactions": true
+                     *         }
+                     *       },
+                     *       "stream_key_rotated_at": null,
+                     *       "created_at": "2026-10-09T12:00:00.000Z",
+                     *       "updated_at": "2026-10-09T12:00:00.000Z",
+                     *       "deleted_at": "2026-10-09T13:00:00.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Account pending approval or suspended (`account_pending`, `tenant_suspended`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "scheduled_at": "2026-10-18T08:00:00Z",
+                 *       "defaults": {
+                 *         "recording_retention_days": null
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "object": "channel",
+                     *       "name": "Sunday service",
+                     *       "status": "active",
+                     *       "profile": "abr_basic",
+                     *       "rtmp_url": "rtmp://rtmp.justonair.com:1935/abr-basic",
+                     *       "embed_url": "https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "live_stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "scheduled_at": "2026-10-11T08:00:00.000Z",
+                     *       "defaults": {
+                     *         "max_resolution": 1080,
+                     *         "recording_retention_days": 90,
+                     *         "chat": {
+                     *           "enabled": true,
+                     *           "reactions": true
+                     *         }
+                     *       },
+                     *       "stream_key_rotated_at": null,
+                     *       "created_at": "2026-10-09T12:00:00.000Z",
+                     *       "updated_at": "2026-10-09T12:00:00.000Z",
+                     *       "deleted_at": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Account pending approval or suspended (`account_pending`, `tenant_suspended`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `limit_resolution`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "limit_resolution",
+                     *         "message": "This account may publish at up to 720p. Requested 1080p.",
+                     *         "details": {
+                     *           "limit": 720,
+                     *           "current": 1080
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    replaceChannelKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel with the new `stream_key` and `whip_url`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "object": "channel",
+                     *       "name": "Sunday service",
+                     *       "status": "active",
+                     *       "profile": "abr_basic",
+                     *       "rtmp_url": "rtmp://rtmp.justonair.com:1935/abr-basic",
+                     *       "embed_url": "https://play.joacdn.com/chn_7q2m4b8c1d5e6f3k9x0a",
+                     *       "live_stream_id": null,
+                     *       "scheduled_at": "2026-10-11T08:00:00.000Z",
+                     *       "defaults": {
+                     *         "max_resolution": 1080,
+                     *         "recording_retention_days": 90,
+                     *         "chat": {
+                     *           "enabled": true,
+                     *           "reactions": true
+                     *         }
+                     *       },
+                     *       "stream_key_rotated_at": null,
+                     *       "created_at": "2026-10-09T12:00:00.000Z",
+                     *       "updated_at": "2026-10-09T12:00:00.000Z",
+                     *       "deleted_at": null,
+                     *       "stream_key": "chn_7q2m4b8c1d5e6f3k9x0a?key=...",
+                     *       "whip_url": "https://rtmp.justonair.com:3334/abr-basic/chn_7q2m4b8c1d5e6f3k9x0a?direction=whip&key=..."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreatedChannel"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Account pending approval or suspended (`account_pending`, `tenant_suspended`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "account_pending",
+                     *         "message": "This account is waiting for approval. We will email you as soon as it is approved.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2869,6 +5303,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "expires_in": 600
+                 *     }
+                 */
                 "application/json": {
                     /** @description Seconds. Default: until the stream could no longer be live, plus an hour. */
                     expires_in?: number;
@@ -2882,6 +5321,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "playback_token",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *       "expires_at": "2026-10-09T18:52:00.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["PlaybackToken"];
                 };
             };
@@ -2891,6 +5338,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2900,6 +5356,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2909,15 +5374,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The stream has ended (`stream_ended`). There is no replay. */
+            /** @description The stream has ended (`stream_ended`). The live video is gone; use the recording or replay. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "stream_ended",
+                     *         "message": "This stream has ended, so there are no new playback links. Use the recording: download the MP4, or turn on replay for the hosted player.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2941,6 +5424,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "object": "stream",
+                     *       "name": "Friday show",
+                     *       "status": "ended",
+                     *       "channel_id": null,
+                     *       "profile": "abr_basic",
+                     *       "record": true,
+                     *       "replay": false,
+                     *       "recording": {
+                     *         "status": "deleting",
+                     *         "bytes": null,
+                     *         "stored_bytes": null,
+                     *         "duration_seconds": null,
+                     *         "retention_days": 30,
+                     *         "ready_at": null,
+                     *         "delete_at": null,
+                     *         "delete_reason": null,
+                     *         "deleted_at": null
+                     *       },
+                     *       "node_ready": true,
+                     *       "rtmp_url": "rtmp://ingest-1.justonair.com:1935/abr-basic",
+                     *       "playback_url": null,
+                     *       "playback_url_expires_at": null,
+                     *       "embed_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7",
+                     *       "renditions": [
+                     *         "source",
+                     *         "480p"
+                     *       ],
+                     *       "max_ingest_resolution": 720,
+                     *       "max_duration_seconds": 14400,
+                     *       "metadata": {
+                     *         "show_id": "fri-42"
+                     *       },
+                     *       "player": {
+                     *         "enabled": true,
+                     *         "show_name": true,
+                     *         "require_viewer_token": false,
+                     *         "max_height": null,
+                     *         "watch_minutes_limit": null,
+                     *         "allowed_domains": [],
+                     *         "closed_at": null
+                     *       },
+                     *       "thumbnail": {
+                     *         "public": false,
+                     *         "url": "https://live.joacdn.com/bcdn_token=HS256-...&expires=1791576000/str_e1bzk3dxw9z9allei6n7/thumbs/latest.jpg",
+                     *         "captured_at": "2026-10-09T18:41:00.000Z",
+                     *         "public_url": null
+                     *       },
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "moderation_group": null,
+                     *         "host_name": null,
+                     *         "visible_after_end": false,
+                     *         "builtin_word_filter": true
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true,
+                     *         "show_vote_counts": true
+                     *       },
+                     *       "reservation_expires_at": null,
+                     *       "reservation_expires_in_seconds": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *       "ended_at": "2026-10-09T19:02:40.000Z",
+                     *       "end_reason": "deleted",
+                     *       "ingest": null,
+                     *       "viewers_now": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stream"];
                 };
             };
@@ -2950,6 +5505,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2959,6 +5523,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -2976,6 +5549,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "expires_in": 3600
+                 *     }
+                 */
                 "application/json": {
                     /** @default 3600 */
                     expires_in?: number;
@@ -2989,7 +5567,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "recording_download",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "url": "https://live.joacdn.com/bcdn_token=HS256-...&expires=1791583200/_rec/str_e1bzk3dxw9z9allei6n7/recording.mp4?download=1",
+                     *       "bytes": 1287651328,
+                     *       "expires_at": "2026-10-09T21:00:00.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["RecordingDownload"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing or invalid API key (`unauthorized`). */
@@ -2998,6 +5603,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3007,6 +5621,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3016,6 +5639,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "recording_not_ready",
+                     *         "message": "The recording is not ready (status: processing).",
+                     *         "details": {
+                     *           "status": "processing"
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3039,6 +5674,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "viewer_series",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "player": [
+                     *         {
+                     *           "minute": "2026-10-09T18:41:00.000Z",
+                     *           "watching": 117,
+                     *           "waiting": 0,
+                     *           "buffering": 1
+                     *         }
+                     *       ],
+                     *       "cdn": [
+                     *         {
+                     *           "minute": "2026-10-09T18:41:00.000Z",
+                     *           "viewers": 121.4
+                     *         }
+                     *       ],
+                     *       "countries": [
+                     *         {
+                     *           "country": "TR",
+                     *           "watch_minutes": 1720,
+                     *           "share_pct": 80.4
+                     *         },
+                     *         {
+                     *           "country": "DE",
+                     *           "watch_minutes": 420,
+                     *           "share_pct": 19.6
+                     *         }
+                     *       ],
+                     *       "replay_days": []
+                     *     }
+                     */
                     "application/json": components["schemas"]["ViewerSeries"];
                 };
             };
@@ -3048,6 +5716,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3057,6 +5734,115 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAttendance: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_after`. */
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of viewers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "attendance",
+                     *           "viewer_id": "user-123",
+                     *           "name": "Ayşe Yılmaz",
+                     *           "watch_seconds": 2820,
+                     *           "replay_seconds": 0,
+                     *           "first_seen_at": "2026-10-09T18:00:12.000Z",
+                     *           "last_seen_at": "2026-10-09T18:47:40.000Z"
+                     *         }
+                     *       ],
+                     *       "has_more": false,
+                     *       "next_after": null,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AttendanceList"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3077,6 +5863,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "webhook_endpoint",
+                     *           "id": "whk_7m2k9x0q4b7c1d8e3a9f",
+                     *           "url": "https://example.com/webhooks/justonair",
+                     *           "description": "Production",
+                     *           "events": [
+                     *             "stream.live",
+                     *             "stream.ended",
+                     *             "recording.ready"
+                     *           ],
+                     *           "all_events": false,
+                     *           "enabled": true,
+                     *           "created_at": "2026-10-01T09:00:00.000Z"
+                     *         }
+                     *       ],
+                     *       "event_types": [
+                     *         "stream.live",
+                     *         "stream.ended",
+                     *         "recording.ready",
+                     *         "credit.low"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpointList"];
                 };
             };
@@ -3086,6 +5899,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3100,11 +5922,22 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "url": "https://example.com/webhooks/justonair",
+                 *       "events": [
+                 *         "stream.live",
+                 *         "stream.ended",
+                 *         "recording.ready"
+                 *       ],
+                 *       "description": "Production"
+                 *     }
+                 */
                 "application/json": {
                     /** @description https URL on the public internet, up to 2000 characters. */
                     url: string;
                     /** @description Leave out for all events, including ones added later. */
-                    events?: ("stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold")[];
+                    events?: ("stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "interaction.closed" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold")[];
                     /** @description Up to 200 characters. */
                     description?: string;
                 };
@@ -3117,6 +5950,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "webhook_endpoint",
+                     *       "id": "whk_7m2k9x0q4b7c1d8e3a9f",
+                     *       "url": "https://example.com/webhooks/justonair",
+                     *       "description": "Production",
+                     *       "events": [
+                     *         "stream.live",
+                     *         "stream.ended",
+                     *         "recording.ready"
+                     *       ],
+                     *       "all_events": false,
+                     *       "enabled": true,
+                     *       "created_at": "2026-10-01T09:00:00.000Z",
+                     *       "secret": "whsec_..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -3126,6 +5976,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3135,6 +5994,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3144,6 +6012,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "limit_webhook_endpoints",
+                     *         "message": "An account can have at most 5 webhook endpoints.",
+                     *         "details": {
+                     *           "limit": 5,
+                     *           "current": 5
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3167,6 +6048,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "webhook_endpoint",
+                     *       "id": "whk_7m2k9x0q4b7c1d8e3a9f",
+                     *       "url": "https://example.com/webhooks/justonair",
+                     *       "description": "Production",
+                     *       "events": [
+                     *         "stream.live",
+                     *         "stream.ended",
+                     *         "recording.ready"
+                     *       ],
+                     *       "all_events": false,
+                     *       "enabled": true,
+                     *       "created_at": "2026-10-01T09:00:00.000Z",
+                     *       "secret": "whsec_..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -3176,6 +6074,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3185,6 +6092,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3215,6 +6131,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3224,6 +6149,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3241,9 +6175,18 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "events": [
+                 *         "stream.live",
+                 *         "stream.ended"
+                 *       ],
+                 *       "enabled": true
+                 *     }
+                 */
                 "application/json": {
                     url?: string;
-                    events?: ("stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold")[];
+                    events?: ("stream.live" | "stream.ended" | "stream.expired" | "stream.cancelled" | "recording.ready" | "recording.failed" | "recording.deleted" | "interaction.closed" | "credit.low" | "credit.depleted" | "recordings.deletion_scheduled" | "balance.negative" | "balance.statement" | "balance.threshold")[];
                     description?: string | null;
                     /** @description False stops sending; queued deliveries fail. */
                     enabled?: boolean;
@@ -3257,6 +6200,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "webhook_endpoint",
+                     *       "id": "whk_7m2k9x0q4b7c1d8e3a9f",
+                     *       "url": "https://example.com/webhooks/justonair",
+                     *       "description": "Production",
+                     *       "events": [
+                     *         "stream.live",
+                     *         "stream.ended",
+                     *         "recording.ready"
+                     *       ],
+                     *       "all_events": false,
+                     *       "enabled": true,
+                     *       "created_at": "2026-10-01T09:00:00.000Z",
+                     *       "secret": "whsec_..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -3266,6 +6226,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3275,6 +6244,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3284,6 +6262,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3307,6 +6294,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "webhook_endpoint",
+                     *       "id": "whk_7m2k9x0q4b7c1d8e3a9f",
+                     *       "url": "https://example.com/webhooks/justonair",
+                     *       "description": "Production",
+                     *       "events": [
+                     *         "stream.live",
+                     *         "stream.ended",
+                     *         "recording.ready"
+                     *       ],
+                     *       "all_events": false,
+                     *       "enabled": true,
+                     *       "created_at": "2026-10-01T09:00:00.000Z",
+                     *       "secret": "whsec_..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -3316,6 +6320,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3325,6 +6338,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3348,6 +6370,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "webhook_delivery",
+                     *       "id": "dlv_9x0q4b7c1d8e3a9f5k2m",
+                     *       "event_id": "evt_4b7c1d8e3a9f5k2m9x0q",
+                     *       "event_type": "stream.live",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "status": "succeeded",
+                     *       "attempts": 1,
+                     *       "max_attempts": 8,
+                     *       "next_attempt_at": null,
+                     *       "last_attempt_at": "2026-10-09T18:05:13.000Z",
+                     *       "last_status_code": 204,
+                     *       "last_error": null,
+                     *       "last_duration_ms": 182,
+                     *       "delivered_at": "2026-10-09T18:05:13.000Z",
+                     *       "created_at": "2026-10-09T18:05:12.000Z",
+                     *       "payload": {
+                     *         "type": "stream.live",
+                     *         "timestamp": "2026-10-09T18:05:12.000Z",
+                     *         "data": {
+                     *           "object": "stream",
+                     *           "id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "name": "Friday show",
+                     *           "status": "live",
+                     *           "channel_id": null,
+                     *           "metadata": {
+                     *             "show_id": "fri-42"
+                     *           },
+                     *           "created_at": "2026-10-09T18:00:00.000Z",
+                     *           "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *           "ended_at": null,
+                     *           "end_reason": null,
+                     *           "recording": null
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDelivery"];
                 };
             };
@@ -3357,6 +6417,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3366,6 +6435,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3392,7 +6470,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "webhook_delivery",
+                     *           "id": "dlv_9x0q4b7c1d8e3a9f5k2m",
+                     *           "event_id": "evt_4b7c1d8e3a9f5k2m9x0q",
+                     *           "event_type": "stream.live",
+                     *           "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "status": "succeeded",
+                     *           "attempts": 1,
+                     *           "max_attempts": 8,
+                     *           "next_attempt_at": null,
+                     *           "last_attempt_at": "2026-10-09T18:05:13.000Z",
+                     *           "last_status_code": 204,
+                     *           "last_error": null,
+                     *           "last_duration_ms": 182,
+                     *           "delivered_at": "2026-10-09T18:05:13.000Z",
+                     *           "created_at": "2026-10-09T18:05:12.000Z",
+                     *           "payload": {
+                     *             "type": "stream.live",
+                     *             "timestamp": "2026-10-09T18:05:12.000Z",
+                     *             "data": {
+                     *               "object": "stream",
+                     *               "id": "str_e1bzk3dxw9z9allei6n7",
+                     *               "name": "Friday show",
+                     *               "status": "live",
+                     *               "channel_id": null,
+                     *               "metadata": {
+                     *                 "show_id": "fri-42"
+                     *               },
+                     *               "created_at": "2026-10-09T18:00:00.000Z",
+                     *               "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *               "ended_at": null,
+                     *               "end_reason": null,
+                     *               "recording": null
+                     *             }
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDeliveryList"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing or invalid API key (`unauthorized`). */
@@ -3401,6 +6540,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3410,6 +6558,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3435,6 +6592,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "webhook_delivery",
+                     *       "id": "dlv_9x0q4b7c1d8e3a9f5k2m",
+                     *       "event_id": "evt_4b7c1d8e3a9f5k2m9x0q",
+                     *       "event_type": "stream.live",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "status": "succeeded",
+                     *       "attempts": 1,
+                     *       "max_attempts": 8,
+                     *       "next_attempt_at": null,
+                     *       "last_attempt_at": "2026-10-09T18:05:13.000Z",
+                     *       "last_status_code": 204,
+                     *       "last_error": null,
+                     *       "last_duration_ms": 182,
+                     *       "delivered_at": "2026-10-09T18:05:13.000Z",
+                     *       "created_at": "2026-10-09T18:05:12.000Z",
+                     *       "payload": {
+                     *         "type": "stream.live",
+                     *         "timestamp": "2026-10-09T18:05:12.000Z",
+                     *         "data": {
+                     *           "object": "stream",
+                     *           "id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "name": "Friday show",
+                     *           "status": "live",
+                     *           "channel_id": null,
+                     *           "metadata": {
+                     *             "show_id": "fri-42"
+                     *           },
+                     *           "created_at": "2026-10-09T18:00:00.000Z",
+                     *           "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *           "ended_at": null,
+                     *           "end_reason": null,
+                     *           "recording": null
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDelivery"];
                 };
             };
@@ -3444,6 +6639,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3453,6 +6657,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3475,6 +6688,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "usage",
+                     *       "billing_mode": "prepaid",
+                     *       "balance_usd": "46.214300",
+                     *       "available_usd": "46.091200",
+                     *       "balance_depleted_at": null,
+                     *       "recordings_delete_at": null,
+                     *       "rates": {
+                     *         "delivery_usd_per_gb": "0.030000",
+                     *         "transcode_usd_per_minute": "0.003000",
+                     *         "passthrough_usd_per_minute": "0.000500",
+                     *         "storage_usd_per_gb_month": "0.030000"
+                     *       },
+                     *       "days": [
+                     *         {
+                     *           "date": "2026-10-08",
+                     *           "delivery_bytes": 9663676416,
+                     *           "transcode_seconds": 3600,
+                     *           "passthrough_seconds": 0,
+                     *           "storage_gb_hours": 28.8,
+                     *           "watch_minutes": 6100,
+                     *           "cost_usd": "0.471200",
+                     *           "charged": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["Usage"];
                 };
             };
@@ -3484,6 +6725,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3493,6 +6743,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3513,6 +6772,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "notification_settings",
+                     *       "low_balance_email": true,
+                     *       "low_balance_threshold_usd": "5.00",
+                     *       "recording_deletion_email": true,
+                     *       "balance_statement_email": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationSettings"];
                 };
             };
@@ -3522,6 +6790,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3536,6 +6813,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "low_balance_threshold_usd": "20.00"
+                 *     }
+                 */
                 "application/json": {
                     low_balance_email?: boolean;
                     /** @description 1 to 10000, at most two decimals: `12.5` or `"12.50"`. */
@@ -3552,6 +6834,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "notification_settings",
+                     *       "low_balance_email": true,
+                     *       "low_balance_threshold_usd": "5.00",
+                     *       "recording_deletion_email": true,
+                     *       "balance_statement_email": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationSettings"];
                 };
             };
@@ -3561,6 +6852,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3570,6 +6870,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3593,6 +6902,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "embed",
+                     *       "id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "status": "live",
+                     *       "title": "Friday show",
+                     *       "playback_url": "https://live.joacdn.com/bcdn_token=HS256-...&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F&expires=1791579600/str_e1bzk3dxw9z9allei6n7/master.m3u8",
+                     *       "playback_url_expires_at": "2026-10-09T20:30:00.000Z",
+                     *       "max_height": null,
+                     *       "went_live_at": "2026-10-09T18:05:12.000Z",
+                     *       "ended_at": null,
+                     *       "poll_after_seconds": 60,
+                     *       "beacon": {
+                     *         "rate": 1,
+                     *         "interval_seconds": 30
+                     *       },
+                     *       "poster_url": null,
+                     *       "chat": {
+                     *         "enabled": true,
+                     *         "reactions": true,
+                     *         "state": "open"
+                     *       },
+                     *       "interactions": {
+                     *         "enabled": true
+                     *       },
+                     *       "channel": null,
+                     *       "replay": null,
+                     *       "access": "public"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Embed"];
                 };
             };
@@ -3602,15 +6941,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Too many requests (`rate_limited`). */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3642,15 +7001,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Too many requests (`rate_limited`). */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3690,6 +7069,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3699,6 +7087,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_session",
+                     *         "message": "The viewer session is missing, invalid or expired. Get a new one from POST /v1/embed/{id}/session.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3708,15 +7105,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Too many requests (`rate_limited`). */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3732,7 +7149,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "viewer_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InZrXy4uLiJ9...."
+                 *     }
+                 */
+                "application/json": {
+                    /** @description A JWT your server signed for this viewer with a viewer key (HS256, `kid` = the key id). See [Viewer tokens](/viewer-tokens). */
+                    viewer_token?: string;
+                };
+            };
+        };
         responses: {
             /** @description The session. */
             201: {
@@ -3740,7 +7169,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "viewer_session",
+                     *       "token": "vs2....",
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "u": 0.4182,
+                     *       "expires_at": "2026-10-10T18:40:00.000Z",
+                     *       "viewer": {
+                     *         "id": "user-123",
+                     *         "name": "Ayşe Yılmaz",
+                     *         "role": "viewer"
+                     *       },
+                     *       "moderator": null,
+                     *       "playback": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["ViewerSession"];
+                };
+            };
+            /** @description `invalid_viewer_token`: the message says why (signature, expiry, key, stream). `viewer_token_required`: a members-only stream, and no token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_viewer_token",
+                     *         "message": "The viewer token was refused: it has expired (\"exp\"). Sign a new one when the viewer opens the page. See https://docs.justonair.com/viewer-tokens.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description A browser on a site not in `player.allowed_domains` (`origin_not_allowed`). */
@@ -3749,6 +7212,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "origin_not_allowed",
+                     *         "message": "This stream's owner allows chat only on their own sites (player.allowed_domains).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3758,15 +7230,154 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Too many requests (`rate_limited`). */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    renewMemberPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "vs2...."
+                 *     }
+                 */
+                "application/json": {
+                    /** @description The viewer session token (from a viewer token). */
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Their new URLs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "member_playback",
+                     *       "playback": {
+                     *         "url": "https://live.joacdn.com/bcdn_token=...&expires=1791548100&token_path=%2Fstr_e1bzk3dxw9z9allei6n7%2F/str_e1bzk3dxw9z9allei6n7/ts:master.m3u8",
+                     *         "replay_url": null,
+                     *         "expires_at": "2026-10-09T18:55:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberPlaybackRenewal"];
+                };
+            };
+            /** @description `invalid_session`, or `viewer_token_required` (a session without a viewer token). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_session",
+                     *         "message": "The viewer session is missing, invalid or expired. Get a new one from POST /v1/embed/{id}/session.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `viewer_removed` (banned by who they are) or `viewer_access_ended` (their token's `exp` passed). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "viewer_removed",
+                     *         "message": "This viewer was removed from the stream.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown stream. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`rate_limited`). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3790,6 +7401,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "state": "open",
+                     *       "slow_mode_seconds": 0,
+                     *       "slow_mode_auto": false,
+                     *       "messages": [
+                     *         {
+                     *           "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *           "nickname": "Ayşe",
+                     *           "text": "Merhaba!",
+                     *           "role": null,
+                     *           "verified": false,
+                     *           "created_at": "2026-10-09T18:42:03.000Z"
+                     *         }
+                     *       ],
+                     *       "deleted_ids": [],
+                     *       "cleared_at": null,
+                     *       "pinned": null,
+                     *       "reactions_enabled": true,
+                     *       "reactions": {
+                     *         "heart": 12,
+                     *         "fire": 3
+                     *       },
+                     *       "reaction_timeline": [
+                     *         {
+                     *           "at": 1791547186,
+                     *           "reactions": {
+                     *             "heart": 9
+                     *           }
+                     *         },
+                     *         {
+                     *           "at": 1791547187,
+                     *           "reactions": {
+                     *             "heart": 3,
+                     *             "fire": 3
+                     *           }
+                     *         }
+                     *       ],
+                     *       "reaction_sampling": {
+                     *         "rate": 1,
+                     *         "interval_seconds": 3
+                     *       },
+                     *       "interactions": [
+                     *         {
+                     *           "id": "ixn_4b8c1d5e6f3k7x0a9q2m",
+                     *           "type": "poll",
+                     *           "state": "open",
+                     *           "prompt": "Where should the next show be?",
+                     *           "opened_at": "2026-10-09T18:40:00.000Z",
+                     *           "closes_at": null,
+                     *           "closed_at": null,
+                     *           "options": [
+                     *             {
+                     *               "id": "opt_1",
+                     *               "label": "Istanbul"
+                     *             },
+                     *             {
+                     *               "id": "opt_2",
+                     *               "label": "Ankara"
+                     *             },
+                     *             {
+                     *               "id": "opt_3",
+                     *               "label": "Izmir"
+                     *             }
+                     *           ],
+                     *           "results_mode": "live",
+                     *           "tally": {
+                     *             "opt_1": 412,
+                     *             "opt_2": 230,
+                     *             "opt_3": 118
+                     *           },
+                     *           "total": 760,
+                     *           "shares": {
+                     *             "opt_1": 54,
+                     *             "opt_2": 30,
+                     *             "opt_3": 16
+                     *           }
+                     *         }
+                     *       ],
+                     *       "poll_after_seconds": 2
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatRead"];
                 };
             };
@@ -3799,15 +7494,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Too many requests (`rate_limited`). */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3825,11 +7540,18 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "token": "vs1....",
+                 *       "nickname": "Ayşe",
+                 *       "text": "Merhaba!"
+                 *     }
+                 */
                 "application/json": {
                     /** @description The viewer session token. */
                     token: string;
-                    /** @description 2–24 characters. Links are refused. */
-                    nickname: string;
+                    /** @description 2–24 characters. Links are refused. Required, except for a session from a viewer token with a `name`: that name is used whatever you send. */
+                    nickname?: string;
                     /** @description 1–200 characters. Links and bare domains are refused. */
                     text: string;
                 };
@@ -3842,6 +7564,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_message",
+                     *       "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *       "nickname": "Ayşe",
+                     *       "text": "Merhaba!",
+                     *       "role": null,
+                     *       "verified": false,
+                     *       "created_at": "2026-10-09T18:42:03.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatMessage"];
                 };
             };
@@ -3851,6 +7584,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3860,6 +7602,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_session",
+                     *         "message": "The viewer session is missing, invalid or expired. Get a new one from POST /v1/embed/{id}/session.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3869,6 +7620,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "origin_not_allowed",
+                     *         "message": "This stream's owner allows chat only on their own sites (player.allowed_domains).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3878,6 +7638,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3887,6 +7656,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_closed",
+                     *         "message": "Chat is not open on this stream.",
+                     *         "details": {
+                     *           "state": "closed"
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3896,15 +7677,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_message_not_allowed",
+                     *         "message": "Links are not allowed in chat.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description `chat_slow_mode`, `chat_rate_limited` or `chat_busy`, with `details.retry_after_seconds`; or `rate_limited`. */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_slow_mode",
+                     *         "message": "Slow mode: wait 7 s before your next message.",
+                     *         "details": {
+                     *           "retry_after_seconds": 7
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3917,6 +7721,8 @@ export interface operations {
                 t: string;
                 /** @description Counts per emoji since the last batch, at most 10 each. Emoji: `heart`, `clap`, `laugh`, `fire`, `party`, `wow`. */
                 r: string;
+                /** @description The second of video the viewer was watching when they reacted: Unix seconds of the stream's `EXT-X-PROGRAM-DATE-TIME` (hls.js: `hls.playingDate`). Other players then draw these reactions when their own picture reaches it. Leave it out when you have no video clock. Ignored when more than 120 s behind or 10 s ahead of our clock. */
+                at?: number;
             };
             header?: never;
             path: {
@@ -3940,6 +7746,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3949,6 +7764,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_session",
+                     *         "message": "The viewer session is missing, invalid or expired. Get a new one from POST /v1/embed/{id}/session.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3958,6 +7782,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "origin_not_allowed",
+                     *         "message": "This stream's owner allows chat only on their own sites (player.allowed_domains).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -3967,15 +7800,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Too many requests (`rate_limited`). */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4004,7 +7857,82 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_feed",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "state": "open",
+                     *       "slow_mode_seconds": 0,
+                     *       "effective_slow_mode_seconds": 0,
+                     *       "slow_mode_auto": false,
+                     *       "paused": false,
+                     *       "pinned_message_id": null,
+                     *       "cleared_at": null,
+                     *       "moderation_group": null,
+                     *       "busy": false,
+                     *       "messages": [
+                     *         {
+                     *           "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *           "nickname": "Ayşe",
+                     *           "text": "Merhaba!",
+                     *           "role": null,
+                     *           "verified": false,
+                     *           "created_at": "2026-10-09T18:42:03.000Z",
+                     *           "seq": 42,
+                     *           "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *           "viewer_id": null,
+                     *           "fingerprint": "k3x9qa",
+                     *           "network": "85.105.12.0/24",
+                     *           "country": "TR",
+                     *           "asn": "Turk Telekom",
+                     *           "deleted_at": null,
+                     *           "deleted_by": null,
+                     *           "deleted_by_moderator": null,
+                     *           "filtered": false,
+                     *           "shadow": false,
+                     *           "cleared": false,
+                     *           "visible": true
+                     *         }
+                     *       ],
+                     *       "deleted_ids": [],
+                     *       "next_after": 42,
+                     *       "has_more": false,
+                     *       "reactions": {
+                     *         "recent": {
+                     *           "heart": 12,
+                     *           "fire": 3
+                     *         },
+                     *         "total": {
+                     *           "heart": 840,
+                     *           "clap": 210,
+                     *           "fire": 95
+                     *         }
+                     *       },
+                     *       "totals": {
+                     *         "messages_posted": 42,
+                     *         "messages_shown": 40
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatFeed"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing or invalid API key (`unauthorized`). */
@@ -4013,6 +7941,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4022,6 +7959,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4039,6 +7985,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "slow_mode_seconds": 10
+                 *     }
+                 */
                 "application/json": {
                     /** @description 0–300. 0: off. */
                     slow_mode_seconds?: number;
@@ -4056,6 +8007,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_feed",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "state": "open",
+                     *       "slow_mode_seconds": 10,
+                     *       "effective_slow_mode_seconds": 10,
+                     *       "slow_mode_auto": false,
+                     *       "paused": false,
+                     *       "pinned_message_id": null,
+                     *       "cleared_at": null,
+                     *       "moderation_group": null,
+                     *       "busy": false,
+                     *       "messages": [],
+                     *       "deleted_ids": [],
+                     *       "next_after": 0,
+                     *       "has_more": false,
+                     *       "reactions": {
+                     *         "recent": {
+                     *           "heart": 12,
+                     *           "fire": 3
+                     *         },
+                     *         "total": {
+                     *           "heart": 840,
+                     *           "clap": 210,
+                     *           "fire": 95
+                     *         }
+                     *       },
+                     *       "totals": {
+                     *         "messages_posted": 42,
+                     *         "messages_shown": 40
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatFeed"];
                 };
             };
@@ -4065,6 +8050,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4074,6 +8068,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4083,6 +8086,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4092,6 +8104,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4109,6 +8130,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "text": "Welcome, everyone!",
+                 *       "role": "host"
+                 *     }
+                 */
                 "application/json": {
                     /** @description 1–200 characters. */
                     text: string;
@@ -4129,6 +8156,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_message",
+                     *       "id": "msg_8b1c5d6e3f9k0x7a2q4m",
+                     *       "nickname": "Host",
+                     *       "text": "Welcome, everyone!",
+                     *       "role": "host",
+                     *       "verified": false,
+                     *       "created_at": "2026-10-09T18:42:03.000Z",
+                     *       "seq": 43,
+                     *       "session_id": null,
+                     *       "viewer_id": null,
+                     *       "fingerprint": null,
+                     *       "network": null,
+                     *       "country": null,
+                     *       "asn": null,
+                     *       "deleted_at": null,
+                     *       "deleted_by": null,
+                     *       "deleted_by_moderator": null,
+                     *       "filtered": false,
+                     *       "shadow": false,
+                     *       "cleared": false,
+                     *       "visible": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatOwnerMessage"];
                 };
             };
@@ -4138,6 +8190,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4147,6 +8208,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4156,6 +8226,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4165,6 +8244,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_closed",
+                     *         "message": "Chat is not open on this stream.",
+                     *         "details": {
+                     *           "state": "closed"
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4190,6 +8281,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_message",
+                     *       "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *       "nickname": "Ayşe",
+                     *       "text": "Merhaba!",
+                     *       "role": null,
+                     *       "verified": false,
+                     *       "created_at": "2026-10-09T18:42:03.000Z",
+                     *       "seq": 42,
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "viewer_id": null,
+                     *       "fingerprint": "k3x9qa",
+                     *       "network": "85.105.12.0/24",
+                     *       "country": "TR",
+                     *       "asn": "Turk Telekom",
+                     *       "deleted_at": "2026-10-09T18:43:00.000Z",
+                     *       "deleted_by": "owner",
+                     *       "deleted_by_moderator": null,
+                     *       "filtered": false,
+                     *       "shadow": false,
+                     *       "cleared": false,
+                     *       "visible": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatOwnerMessage"];
                 };
             };
@@ -4199,6 +8315,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4208,6 +8333,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4217,6 +8351,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4240,6 +8383,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_feed",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "state": "open",
+                     *       "slow_mode_seconds": 0,
+                     *       "effective_slow_mode_seconds": 0,
+                     *       "slow_mode_auto": false,
+                     *       "paused": false,
+                     *       "pinned_message_id": null,
+                     *       "cleared_at": "2026-10-09T18:45:00.000Z",
+                     *       "moderation_group": null,
+                     *       "busy": false,
+                     *       "messages": [],
+                     *       "deleted_ids": [],
+                     *       "next_after": 0,
+                     *       "has_more": false,
+                     *       "reactions": {
+                     *         "recent": {
+                     *           "heart": 12,
+                     *           "fire": 3
+                     *         },
+                     *         "total": {
+                     *           "heart": 840,
+                     *           "clap": 210,
+                     *           "fire": 95
+                     *         }
+                     *       },
+                     *       "totals": {
+                     *         "messages_posted": 42,
+                     *         "messages_shown": 40
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatFeed"];
                 };
             };
@@ -4249,6 +8426,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4258,6 +8444,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4267,6 +8462,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4290,6 +8494,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "chat_ban",
+                     *           "id": "ban_x8k2m0q4b7c1d8e3a9f5",
+                     *           "scope": "stream",
+                     *           "moderation_group": null,
+                     *           "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *           "viewer_id": null,
+                     *           "fingerprint": "k3x9qa",
+                     *           "nickname": "spammer",
+                     *           "created_by": "owner",
+                     *           "created_by_moderator": null,
+                     *           "created_at": "2026-10-09T18:44:10.000Z"
+                     *         }
+                     *       ],
+                     *       "has_more": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatBanList"];
                 };
             };
@@ -4299,6 +8524,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4308,6 +8542,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4325,11 +8568,21 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "message_id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                 *       "delete_messages": true
+                 *     }
+                 */
                 "application/json": {
-                    /** @description One of their messages. Send this or `session_id`. */
+                    /** @description One of their messages. Send one of `message_id`, `question_id`, `session_id` or `viewer_id`. */
                     message_id?: string;
+                    /** @description One of their Q&A questions (`qst_…`). */
+                    question_id?: string;
                     /** @description Their session. */
                     session_id?: string;
+                    /** @description Your id for them (a viewer token's `sub`), even before they post. */
+                    viewer_id?: string;
                     /** @description Also delete every message they posted on this stream. Default false. */
                     delete_messages?: boolean;
                 };
@@ -4342,6 +8595,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_ban",
+                     *       "id": "ban_x8k2m0q4b7c1d8e3a9f5",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "viewer_id": null,
+                     *       "fingerprint": "k3x9qa",
+                     *       "nickname": "spammer",
+                     *       "created_by": "owner",
+                     *       "created_by_moderator": null,
+                     *       "created_at": "2026-10-09T18:44:10.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatBan"];
                 };
             };
@@ -4351,6 +8619,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4360,6 +8637,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4369,6 +8655,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4378,6 +8673,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4410,6 +8714,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4419,6 +8732,1469 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listInteractions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "interaction",
+                     *           "id": "ixn_4b8c1d5e6f3k7x0a9q2m",
+                     *           "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "type": "poll",
+                     *           "state": "open",
+                     *           "prompt": "Where should the next show be?",
+                     *           "options": [
+                     *             {
+                     *               "id": "opt_1",
+                     *               "label": "Istanbul"
+                     *             },
+                     *             {
+                     *               "id": "opt_2",
+                     *               "label": "Ankara"
+                     *             },
+                     *             {
+                     *               "id": "opt_3",
+                     *               "label": "Izmir"
+                     *             }
+                     *           ],
+                     *           "results": "live",
+                     *           "closes_at": null,
+                     *           "opened_at": "2026-10-09T18:40:00.000Z",
+                     *           "closed_at": null,
+                     *           "close_reason": null,
+                     *           "created_at": "2026-10-09T18:01:00.000Z",
+                     *           "questions": null,
+                     *           "tallies": {
+                     *             "opt_1": 412,
+                     *             "opt_2": 230,
+                     *             "opt_3": 118
+                     *           },
+                     *           "response_count": 760
+                     *         },
+                     *         {
+                     *           "object": "interaction",
+                     *           "id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *           "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *           "type": "qna",
+                     *           "state": "open",
+                     *           "prompt": "Ask the guest anything",
+                     *           "options": null,
+                     *           "results": null,
+                     *           "closes_at": null,
+                     *           "opened_at": "2026-10-09T18:30:00.000Z",
+                     *           "closed_at": null,
+                     *           "close_reason": null,
+                     *           "created_at": "2026-10-09T18:00:00.000Z",
+                     *           "questions": {
+                     *             "total": 37,
+                     *             "new": 30,
+                     *             "picked": 1,
+                     *             "answered": 4,
+                     *             "dismissed": 2
+                     *           },
+                     *           "tallies": null,
+                     *           "response_count": null
+                     *         }
+                     *       ],
+                     *       "has_more": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InteractionList"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createInteraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "type": "poll",
+                 *       "prompt": "Where should the next show be?",
+                 *       "options": [
+                 *         {
+                 *           "id": "opt_1",
+                 *           "label": "Istanbul"
+                 *         },
+                 *         {
+                 *           "id": "opt_2",
+                 *           "label": "Ankara"
+                 *         },
+                 *         {
+                 *           "id": "opt_3",
+                 *           "label": "Izmir"
+                 *         }
+                 *       ],
+                 *       "results": "live",
+                 *       "state": "open"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    type: "qna" | "poll";
+                    /** @description Up to 200 characters. Required for a poll. */
+                    prompt?: string | null;
+                    /** @description Poll: 2–6 options, each `{ id, label }`: `id` 1–20 letters, digits, `_` or `-`; `label` 1–60 characters; all different. A bare label gets the id `opt_1`, `opt_2`, … by position. */
+                    options?: ({
+                        id: string;
+                        label: string;
+                    } | string)[];
+                    /**
+                     * @description Poll: when viewers see the count. `live` (default): while open and after. `on_close`: once closed. `hidden`: never; only you.
+                     * @enum {string}
+                     */
+                    results?: "live" | "on_close" | "hidden";
+                    /**
+                     * Format: date-time
+                     * @description Closes by itself then: within 24 hours. Null or left out: when you close it.
+                     */
+                    closes_at?: string | null;
+                    /**
+                     * @description `draft` (default) or `open`.
+                     * @enum {string}
+                     */
+                    state?: "draft" | "open";
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "interaction",
+                     *       "id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "type": "qna",
+                     *       "state": "open",
+                     *       "prompt": "Ask the guest anything",
+                     *       "options": null,
+                     *       "results": null,
+                     *       "closes_at": null,
+                     *       "opened_at": "2026-10-09T18:30:00.000Z",
+                     *       "closed_at": null,
+                     *       "close_reason": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "questions": {
+                     *         "total": 37,
+                     *         "new": 30,
+                     *         "picked": 1,
+                     *         "answered": 4,
+                     *         "dismissed": 2
+                     *       },
+                     *       "tallies": null,
+                     *       "response_count": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Interaction"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `interactions_off`, `room_closed`, `qna_already_open`, `too_many_open_interactions` or `too_many_interactions`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "interactions_off",
+                     *         "message": "Interactions are off for this stream. Turn them on with PATCH /v1/streams/{id} { \"interactions\": { \"enabled\": true } }.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getInteraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The interaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "interaction",
+                     *       "id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "type": "qna",
+                     *       "state": "open",
+                     *       "prompt": "Ask the guest anything",
+                     *       "options": null,
+                     *       "results": null,
+                     *       "closes_at": null,
+                     *       "opened_at": "2026-10-09T18:30:00.000Z",
+                     *       "closed_at": null,
+                     *       "close_reason": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "questions": {
+                     *         "total": 37,
+                     *         "new": 30,
+                     *         "picked": 1,
+                     *         "answered": 4,
+                     *         "dismissed": 2
+                     *       },
+                     *       "tallies": null,
+                     *       "response_count": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Interaction"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream or interaction (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateInteraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "state": "closed"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    state?: "open" | "closed";
+                    prompt?: string | null;
+                    options?: ({
+                        id: string;
+                        label: string;
+                    } | string)[];
+                    /** @enum {string} */
+                    results?: "live" | "on_close" | "hidden";
+                    /** Format: date-time */
+                    closes_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The interaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "interaction",
+                     *       "id": "ixn_4b8c1d5e6f3k7x0a9q2m",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "type": "poll",
+                     *       "state": "closed",
+                     *       "prompt": "Where should the next show be?",
+                     *       "options": [
+                     *         {
+                     *           "id": "opt_1",
+                     *           "label": "Istanbul"
+                     *         },
+                     *         {
+                     *           "id": "opt_2",
+                     *           "label": "Ankara"
+                     *         },
+                     *         {
+                     *           "id": "opt_3",
+                     *           "label": "Izmir"
+                     *         }
+                     *       ],
+                     *       "results": "live",
+                     *       "closes_at": null,
+                     *       "opened_at": "2026-10-09T18:40:00.000Z",
+                     *       "closed_at": "2026-10-09T18:50:00.000Z",
+                     *       "close_reason": "owner",
+                     *       "created_at": "2026-10-09T18:01:00.000Z",
+                     *       "questions": null,
+                     *       "tallies": {
+                     *         "opt_1": 412,
+                     *         "opt_2": 230,
+                     *         "opt_3": 118
+                     *       },
+                     *       "response_count": 760
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Interaction"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream or interaction (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `interaction_not_draft`, `interaction_closed`, `room_closed`, `interactions_off`, `qna_already_open` or `too_many_open_interactions`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "interaction_not_draft",
+                     *         "message": "Only a draft can be edited. An open interaction can only be closed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listQuestions: {
+        parameters: {
+            query?: {
+                /** @description Questions with `seq` above this. Default 0. */
+                after?: number;
+                /** @description Only these. */
+                status?: "new" | "picked" | "answered" | "dismissed";
+                /** @description Default 100. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The questions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "question",
+                     *           "id": "qst_7x0a9q2m4b8c1d5e6f3k",
+                     *           "interaction_id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *           "seq": 57,
+                     *           "updated_seq": 57,
+                     *           "text": "What got you started?",
+                     *           "nickname": "Ayşe",
+                     *           "status": "new",
+                     *           "status_changed_at": null,
+                     *           "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *           "viewer_id": null,
+                     *           "verified": false,
+                     *           "fingerprint": "k3x9qa",
+                     *           "network": "85.105.12.0/24",
+                     *           "country": "TR",
+                     *           "asn": "Turk Telekom",
+                     *           "filtered": false,
+                     *           "shadow": false,
+                     *           "created_at": "2026-10-09T18:43:10.000Z"
+                     *         }
+                     *       ],
+                     *       "next_after": 57,
+                     *       "has_more": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["QuestionList"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream or interaction (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+                /** @description Question id (`qst_…`). */
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "status": "picked"
+                 *     }
+                 */
+                "application/json": {
+                    /** @enum {string} */
+                    status: "new" | "picked" | "answered" | "dismissed";
+                };
+            };
+        };
+        responses: {
+            /** @description The question. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "question",
+                     *       "id": "qst_7x0a9q2m4b8c1d5e6f3k",
+                     *       "interaction_id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *       "seq": 57,
+                     *       "updated_seq": 61,
+                     *       "text": "What got you started?",
+                     *       "nickname": "Ayşe",
+                     *       "status": "picked",
+                     *       "status_changed_at": "2026-10-09T18:44:00.000Z",
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "viewer_id": null,
+                     *       "verified": false,
+                     *       "fingerprint": "k3x9qa",
+                     *       "network": "85.105.12.0/24",
+                     *       "country": "TR",
+                     *       "asn": "Turk Telekom",
+                     *       "filtered": false,
+                     *       "shadow": false,
+                     *       "created_at": "2026-10-09T18:43:10.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream, interaction or question (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPollResponses: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `next_after`. */
+                after?: string;
+                /** @description Default 100. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "interaction_response",
+                     *           "interaction_id": "ixn_4b8c1d5e6f3k7x0a9q2m",
+                     *           "voter": "b:Qm9vZ2llV29vZ2llMTIzNA",
+                     *           "viewer_id": null,
+                     *           "option_ids": [
+                     *             "opt_2"
+                     *           ],
+                     *           "shadow": false,
+                     *           "fingerprint": "k3x9qa",
+                     *           "created_at": "2026-10-09T18:41:02.000Z",
+                     *           "updated_at": "2026-10-09T18:41:02.000Z"
+                     *         }
+                     *       ],
+                     *       "next_after": "b:Qm9vZ2llV29vZ2llMTIzNA",
+                     *       "has_more": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InteractionResponseList"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream or interaction (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoomEvents: {
+        parameters: {
+            query?: {
+                /** @description Changes with `updated_seq` above this. Default 0. */
+                after?: number;
+                /** @description Default 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "room_events",
+                     *       "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *       "room": {
+                     *         "chat_state": "open",
+                     *         "window": "open",
+                     *         "interactions_enabled": true,
+                     *         "slow_mode_seconds": 0,
+                     *         "effective_slow_mode_seconds": 0,
+                     *         "slow_mode_auto": false,
+                     *         "paused": false,
+                     *         "pinned_message_id": null,
+                     *         "cleared_at": null,
+                     *         "moderation_group": null,
+                     *         "busy": false,
+                     *         "reactions": {
+                     *           "recent": {
+                     *             "heart": 12,
+                     *             "fire": 3
+                     *           },
+                     *           "total": {
+                     *             "heart": 840,
+                     *             "clap": 210,
+                     *             "fire": 95
+                     *           }
+                     *         },
+                     *         "totals": {
+                     *           "messages_posted": 42,
+                     *           "messages_shown": 40
+                     *         },
+                     *         "interactions": [
+                     *           {
+                     *             "object": "interaction",
+                     *             "id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *             "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *             "type": "qna",
+                     *             "state": "open",
+                     *             "prompt": "Ask the guest anything",
+                     *             "options": null,
+                     *             "results": null,
+                     *             "closes_at": null,
+                     *             "opened_at": "2026-10-09T18:30:00.000Z",
+                     *             "closed_at": null,
+                     *             "close_reason": null,
+                     *             "created_at": "2026-10-09T18:00:00.000Z",
+                     *             "questions": {
+                     *               "total": 37,
+                     *               "new": 30,
+                     *               "picked": 1,
+                     *               "answered": 4,
+                     *               "dismissed": 2
+                     *             },
+                     *             "tallies": null,
+                     *             "response_count": null
+                     *           },
+                     *           {
+                     *             "object": "interaction",
+                     *             "id": "ixn_4b8c1d5e6f3k7x0a9q2m",
+                     *             "stream_id": "str_e1bzk3dxw9z9allei6n7",
+                     *             "type": "poll",
+                     *             "state": "open",
+                     *             "prompt": "Where should the next show be?",
+                     *             "options": [
+                     *               {
+                     *                 "id": "opt_1",
+                     *                 "label": "Istanbul"
+                     *               },
+                     *               {
+                     *                 "id": "opt_2",
+                     *                 "label": "Ankara"
+                     *               },
+                     *               {
+                     *                 "id": "opt_3",
+                     *                 "label": "Izmir"
+                     *               }
+                     *             ],
+                     *             "results": "live",
+                     *             "closes_at": null,
+                     *             "opened_at": "2026-10-09T18:40:00.000Z",
+                     *             "closed_at": null,
+                     *             "close_reason": null,
+                     *             "created_at": "2026-10-09T18:01:00.000Z",
+                     *             "questions": null,
+                     *             "tallies": {
+                     *               "opt_1": 412,
+                     *               "opt_2": 230,
+                     *               "opt_3": 118
+                     *             },
+                     *             "response_count": 760
+                     *           }
+                     *         ]
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "type": "message",
+                     *           "updated_seq": 56,
+                     *           "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *           "nickname": "Ayşe",
+                     *           "text": "Merhaba!",
+                     *           "role": null,
+                     *           "verified": false,
+                     *           "created_at": "2026-10-09T18:42:03.000Z",
+                     *           "seq": 56,
+                     *           "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *           "viewer_id": null,
+                     *           "fingerprint": "k3x9qa",
+                     *           "network": "85.105.12.0/24",
+                     *           "country": "TR",
+                     *           "asn": "Turk Telekom",
+                     *           "deleted_at": null,
+                     *           "deleted_by": null,
+                     *           "deleted_by_moderator": null,
+                     *           "filtered": false,
+                     *           "shadow": false,
+                     *           "cleared": false,
+                     *           "visible": true
+                     *         },
+                     *         {
+                     *           "type": "question",
+                     *           "object": "question",
+                     *           "id": "qst_7x0a9q2m4b8c1d5e6f3k",
+                     *           "interaction_id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *           "seq": 57,
+                     *           "updated_seq": 57,
+                     *           "text": "What got you started?",
+                     *           "nickname": "Ayşe",
+                     *           "status": "new",
+                     *           "status_changed_at": null,
+                     *           "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *           "viewer_id": null,
+                     *           "verified": false,
+                     *           "fingerprint": "k3x9qa",
+                     *           "network": "85.105.12.0/24",
+                     *           "country": "TR",
+                     *           "asn": "Turk Telekom",
+                     *           "filtered": false,
+                     *           "shadow": false,
+                     *           "created_at": "2026-10-09T18:43:10.000Z"
+                     *         }
+                     *       ],
+                     *       "next_after": 57,
+                     *       "has_more": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RoomEvents"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key (`unauthorized`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such stream in your account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "vs1....",
+                 *       "nickname": "Ayşe",
+                 *       "text": "What got you started?"
+                 *     }
+                 */
+                "application/json": {
+                    /** @description The viewer session token. */
+                    token: string;
+                    /** @description 2–24 characters. Required, except for a session from a viewer token with a `name`. */
+                    nickname?: string;
+                    /** @description 1–300 characters. Links are refused. */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "question",
+                     *       "id": "qst_7x0a9q2m4b8c1d5e6f3k",
+                     *       "interaction_id": "ixn_9q2m4b8c1d5e6f3k7x0a",
+                     *       "text": "What got you started?",
+                     *       "created_at": "2026-10-09T18:43:10.000Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AskedQuestion"];
+                };
+            };
+            /** @description `invalid_request` (text), `invalid_nickname`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_session`: get a new session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_session",
+                     *         "message": "The viewer session is missing, invalid or expired. Get a new one from POST /v1/embed/{id}/session.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A browser on a site not in `player.allowed_domains` (`origin_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "origin_not_allowed",
+                     *         "message": "This stream's owner allows chat only on their own sites (player.allowed_domains).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown stream or interaction, or interactions are off (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `interaction_closed`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "interaction_closed",
+                     *         "message": "This interaction is closed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `question_not_allowed`: links are not allowed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "question_not_allowed",
+                     *         "message": "Links are not allowed in questions.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `question_rate_limited` or `interactions_busy`, with `details.retry_after_seconds` when waiting helps; or `rate_limited`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "question_rate_limited",
+                     *         "message": "Wait 14 s before your next question.",
+                     *         "details": {
+                     *           "retry_after_seconds": 14
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    answerPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stream id. */
+                id: string;
+                /** @description Interaction id (`ixn_…`). */
+                interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "voter": "Qm9vZ2llV29vZ2llMTIzNA",
+                 *       "option_ids": [
+                 *         "opt_2"
+                 *       ]
+                 *     }
+                 */
+                "application/json": {
+                    /** @description A viewer session token. Required on members-only streams. */
+                    token?: string;
+                    /** @description Without a viewer-token session: the browser's id for this stream, 22 characters of base64url. */
+                    voter?: string;
+                    /** @description One option id. */
+                    option_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "object": "interaction_response",
+                     *       "interaction_id": "ixn_4b8c1d5e6f3k7x0a9q2m",
+                     *       "option_ids": [
+                     *         "opt_2"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PollAnswer"];
+                };
+            };
+            /** @description `invalid_request`, `invalid_answer`, `invalid_voter`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_session`, or `viewer_token_required` on a members-only stream. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_session",
+                     *         "message": "The viewer session is missing, invalid or expired. Get a new one from POST /v1/embed/{id}/session.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A browser on a site not in `player.allowed_domains` (`origin_not_allowed`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "origin_not_allowed",
+                     *         "message": "This stream's owner allows chat only on their own sites (player.allowed_domains).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown stream or interaction, or interactions are off (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `interaction_closed`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "interaction_closed",
+                     *         "message": "This interaction is closed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `interactions_busy`, with `details.retry_after_seconds` when waiting helps; or `rate_limited`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "interactions_busy",
+                     *         "message": "Busy. Try again in a moment.",
+                     *         "details": {
+                     *           "retry_after_seconds": 2
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4442,6 +10218,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_words",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "words": [
+                     *         "spoiler"
+                     *       ],
+                     *       "builtin_word_filter": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatWords"];
                 };
             };
@@ -4451,6 +10238,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4460,6 +10256,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4469,6 +10274,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4486,6 +10300,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "words": [
+                 *         "spoiler",
+                 *         "kötü söz"
+                 *       ]
+                 *     }
+                 */
                 "application/json": {
                     words: string[];
                 };
@@ -4498,6 +10320,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_words",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "words": [
+                     *         "spoiler"
+                     *       ],
+                     *       "builtin_word_filter": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatWords"];
                 };
             };
@@ -4507,6 +10340,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4516,6 +10358,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4525,6 +10376,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4534,6 +10394,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4557,6 +10426,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "chat_moderator",
+                     *           "id": "mod_3k9x0a7q2m4b8c1d5e6f",
+                     *           "name": "Mert",
+                     *           "scope": "stream",
+                     *           "moderation_group": null,
+                     *           "status": "invited",
+                     *           "invite_expires_at": "2026-10-16T18:00:00.000Z",
+                     *           "active_days": 7,
+                     *           "active_until": null,
+                     *           "redeemed_at": null,
+                     *           "revoked_at": null,
+                     *           "last_seen_at": null,
+                     *           "viewer_id": null,
+                     *           "created_at": "2026-10-09T18:00:00.000Z"
+                     *         }
+                     *       ],
+                     *       "has_more": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatModeratorList"];
                 };
             };
@@ -4566,6 +10459,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4575,6 +10477,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4584,6 +10495,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4601,6 +10521,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Mert",
+                 *       "active_days": 7
+                 *     }
+                 */
                 "application/json": {
                     /** @description Up to 40 characters. */
                     name: string;
@@ -4616,6 +10542,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_moderator",
+                     *       "id": "mod_3k9x0a7q2m4b8c1d5e6f",
+                     *       "name": "Mert",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "status": "invited",
+                     *       "invite_expires_at": "2026-10-16T18:00:00.000Z",
+                     *       "active_days": 7,
+                     *       "active_until": null,
+                     *       "redeemed_at": null,
+                     *       "revoked_at": null,
+                     *       "last_seen_at": null,
+                     *       "viewer_id": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "invite_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7/chat#mod=inv_..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatModerator"];
                 };
             };
@@ -4625,6 +10570,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4634,6 +10588,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4643,6 +10606,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4652,6 +10624,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_not_enabled",
+                     *         "message": "Chat was never turned on for this stream (chat.enabled).",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4661,6 +10642,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "limit_moderators",
+                     *         "message": "At most 50 moderators per stream or moderation group.",
+                     *         "details": {
+                     *           "limit": 50,
+                     *           "current": 50
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4686,6 +10680,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_moderator",
+                     *       "id": "mod_3k9x0a7q2m4b8c1d5e6f",
+                     *       "name": "Mert",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "status": "revoked",
+                     *       "invite_expires_at": null,
+                     *       "active_days": 7,
+                     *       "active_until": null,
+                     *       "redeemed_at": null,
+                     *       "revoked_at": "2026-10-09T19:00:00.000Z",
+                     *       "last_seen_at": null,
+                     *       "viewer_id": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatModerator"];
                 };
             };
@@ -4695,6 +10707,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "unauthorized",
+                     *         "message": "Missing or invalid API key.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4704,6 +10725,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4721,6 +10751,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "invite": "inv_..."
+                 *     }
+                 */
                 "application/json": {
                     /** @description The part after `#mod=`. */
                     invite: string;
@@ -4734,7 +10769,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "moderator_session",
+                     *       "token": "...",
+                     *       "expires_at": "2026-10-16T18:10:00.000Z",
+                     *       "moderator": {
+                     *         "object": "chat_moderator",
+                     *         "id": "mod_3k9x0a7q2m4b8c1d5e6f",
+                     *         "name": "Mert",
+                     *         "scope": "stream",
+                     *         "moderation_group": null,
+                     *         "status": "active",
+                     *         "invite_expires_at": null,
+                     *         "active_days": 7,
+                     *         "active_until": "2026-10-16T18:10:00.000Z",
+                     *         "redeemed_at": "2026-10-09T18:10:00.000Z",
+                     *         "revoked_at": null,
+                     *         "last_seen_at": "2026-10-09T18:44:00.000Z",
+                     *         "viewer_id": null,
+                     *         "created_at": "2026-10-09T18:00:00.000Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ModeratorSession"];
+                };
+            };
+            /** @description Invalid request (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Already used, revoked, expired, or for another stream (`invite_invalid`). */
@@ -4743,15 +10819,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invite_invalid",
+                     *         "message": "This moderator link was already used, revoked or has expired. Ask the stream owner for a new one.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description `rate_limited`. */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying, for the codes that go away by waiting. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "rate_limited",
+                     *         "message": "Too many requests. Slow down and retry in a minute.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4778,6 +10874,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_moderator",
+                     *       "id": "mod_3k9x0a7q2m4b8c1d5e6f",
+                     *       "name": "Mert",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "status": "invited",
+                     *       "invite_expires_at": "2026-10-16T18:00:00.000Z",
+                     *       "active_days": 7,
+                     *       "active_until": null,
+                     *       "redeemed_at": null,
+                     *       "revoked_at": null,
+                     *       "last_seen_at": null,
+                     *       "viewer_id": null,
+                     *       "created_at": "2026-10-09T18:00:00.000Z",
+                     *       "invite_url": "https://play.joacdn.com/str_e1bzk3dxw9z9allei6n7/chat#mod=inv_..."
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatModerator"];
                 };
             };
@@ -4787,6 +10902,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4796,6 +10920,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4816,6 +10949,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "paused": true
+                 *     }
+                 */
                 "application/json": {
                     /** @description 0–300. */
                     slow_mode_seconds?: number;
@@ -4839,6 +10977,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4848,6 +10995,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4857,6 +11013,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4877,6 +11042,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "text": "Please keep it friendly."
+                 *     }
+                 */
                 "application/json": {
                     /** @description 1–200 characters; links allowed. */
                     text: string;
@@ -4890,6 +11060,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_message",
+                     *       "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *       "nickname": "Ayşe",
+                     *       "text": "Merhaba!",
+                     *       "role": null,
+                     *       "verified": false,
+                     *       "created_at": "2026-10-09T18:42:03.000Z",
+                     *       "seq": 42,
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "viewer_id": null,
+                     *       "fingerprint": "k3x9qa",
+                     *       "network": "85.105.12.0/24",
+                     *       "country": "TR",
+                     *       "asn": "Turk Telekom",
+                     *       "deleted_at": null,
+                     *       "deleted_by": null,
+                     *       "deleted_by_moderator": null,
+                     *       "filtered": false,
+                     *       "shadow": false,
+                     *       "cleared": false,
+                     *       "visible": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatOwnerMessage"];
                 };
             };
@@ -4899,6 +11094,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4908,6 +11112,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4917,6 +11130,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4926,6 +11148,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "chat_closed",
+                     *         "message": "Chat is not open on this stream.",
+                     *         "details": {
+                     *           "state": "closed"
+                     *         },
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4954,6 +11188,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_message",
+                     *       "id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                     *       "nickname": "Ayşe",
+                     *       "text": "Merhaba!",
+                     *       "role": null,
+                     *       "verified": false,
+                     *       "created_at": "2026-10-09T18:42:03.000Z",
+                     *       "seq": 42,
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "viewer_id": null,
+                     *       "fingerprint": "k3x9qa",
+                     *       "network": "85.105.12.0/24",
+                     *       "country": "TR",
+                     *       "asn": "Turk Telekom",
+                     *       "deleted_at": null,
+                     *       "deleted_by": null,
+                     *       "deleted_by_moderator": null,
+                     *       "filtered": false,
+                     *       "shadow": false,
+                     *       "cleared": false,
+                     *       "visible": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatOwnerMessage"];
                 };
             };
@@ -4963,6 +11222,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4972,6 +11240,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -4998,6 +11275,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "object": "chat_ban",
+                     *           "id": "ban_x8k2m0q4b7c1d8e3a9f5",
+                     *           "scope": "stream",
+                     *           "moderation_group": null,
+                     *           "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *           "viewer_id": null,
+                     *           "fingerprint": "k3x9qa",
+                     *           "nickname": "spammer",
+                     *           "created_by": "owner",
+                     *           "created_by_moderator": null,
+                     *           "created_at": "2026-10-09T18:44:10.000Z"
+                     *         }
+                     *       ],
+                     *       "has_more": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatBanList"];
                 };
             };
@@ -5007,6 +11305,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -5016,6 +11323,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -5036,9 +11352,16 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "message_id": "msg_3k9x0a7q2m4b8c1d5e6f",
+                 *       "delete_messages": true
+                 *     }
+                 */
                 "application/json": {
                     message_id?: string;
                     session_id?: string;
+                    viewer_id?: string;
                     delete_messages?: boolean;
                 };
             };
@@ -5050,6 +11373,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "chat_ban",
+                     *       "id": "ban_x8k2m0q4b7c1d8e3a9f5",
+                     *       "scope": "stream",
+                     *       "moderation_group": null,
+                     *       "session_id": "vsn_k2m9x0q4b7c1d8e3",
+                     *       "viewer_id": null,
+                     *       "fingerprint": "k3x9qa",
+                     *       "nickname": "spammer",
+                     *       "created_by": "owner",
+                     *       "created_by_moderator": null,
+                     *       "created_at": "2026-10-09T18:44:10.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ChatBan"];
                 };
             };
@@ -5059,6 +11397,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "invalid_request",
+                     *         "message": "name must be shorter than or equal to 100 characters",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -5068,6 +11415,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -5077,6 +11433,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -5112,6 +11477,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "moderator_unauthorized",
+                     *         "message": "Not a moderator here, or this moderator was removed.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
@@ -5121,6 +11495,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "not_found",
+                     *         "message": "Stream not found.",
+                     *         "request_id": "req_8k2m0q4b7c1d8e3a9f5x"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Error"];
                 };
             };
