@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-21)
 
 Catches up with the API: every endpoint is covered again. Types regenerated from the OpenAPI spec (API 1.15.0).
 
