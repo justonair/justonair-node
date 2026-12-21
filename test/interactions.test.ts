@@ -224,6 +224,23 @@ describe('embed: viewer tokens, Q&A and polls (no key)', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('answerPoll retries interactions_busy from details.retry_after_seconds when Retry-After is hidden (browsers, CORS)', async () => {
+    const { fetch, calls } = mockFetch(
+      apiError(429, 'interactions_busy', 'Busy', { retry_after_seconds: 0 }),
+      json(200, { object: 'interaction_response', interaction_id: IXN, option_ids: ['opt_1'] }),
+    );
+    const joa = new JustOnAir({ apiKey: undefined, fetch });
+    await joa.embed.answerPoll(ID, IXN, { token: 'vs1.x', option_ids: ['opt_1'] });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('answerPoll does not retry interactions_busy without a time to come back', async () => {
+    const { fetch, calls } = mockFetch(apiError(429, 'interactions_busy', 'This stream takes no more of these.'));
+    const joa = new JustOnAir({ apiKey: undefined, fetch });
+    await expect(joa.embed.answerPoll(ID, IXN, { voter: 'AAAAAAAAAAAAAAAAAAAAAA', option_ids: ['opt_1'] })).rejects.toBeInstanceOf(RateLimitError);
+    expect(calls).toHaveLength(1);
+  });
+
   it('askQuestion does not retry: question_rate_limited is a RateLimitError', async () => {
     const { fetch, calls } = mockFetch(apiError(429, 'question_rate_limited', 'Wait', { retry_after_seconds: 12 }, { 'retry-after': '12' }));
     const joa = new JustOnAir({ apiKey: undefined, fetch });
@@ -240,5 +257,18 @@ describe('embed: viewer tokens, Q&A and polls (no key)', () => {
     await joa.embed.react(ID, 'vs1.x', { clap: 1 });
     expect(calls[0]!.url.searchParams.get('at')).toBe('1764590400');
     expect(calls[1]!.url.searchParams.has('at')).toBe(false);
+  });
+
+  it('react leaves out an at that is not a real time, and still sends the batch', async () => {
+    const { fetch, calls } = mockFetch(new Response(null, { status: 204 }), new Response(null, { status: 204 }), new Response(null, { status: 204 }));
+    const joa = new JustOnAir({ apiKey: undefined, fetch });
+    await joa.embed.react(ID, 'vs1.x', { heart: 1 }, { at: Number.NaN });
+    await joa.embed.react(ID, 'vs1.x', { heart: 1 }, { at: null });
+    await joa.embed.react(ID, 'vs1.x', { heart: 1 }, { at: Infinity });
+    expect(calls).toHaveLength(3);
+    for (const c of calls) {
+      expect(c.url.searchParams.has('at')).toBe(false);
+      expect(c.url.searchParams.get('r')).toBe('heart:1');
+    }
   });
 });

@@ -186,10 +186,10 @@ const viewer = new JustOnAir();
 const session = await viewer.embed.session(streamId);              // once per browser and stream
 await viewer.embed.postMessage(streamId, { token: session.token, nickname: 'Ayşe', text: 'Merhaba!' });
 const chat = await viewer.embed.chat(streamId);                    // or poll https://play.joacdn.com/api/embed/{id}/chat
-await viewer.embed.react(streamId, session.token, { heart: 3 }, { at: hls.playingDate.getTime() / 1000 }); // batched; see reaction_sampling
+await viewer.embed.react(streamId, session.token, { heart: 3 }, { at: hls.playingDate ? hls.playingDate.getTime() / 1000 : null }); // batched; see reaction_sampling
 ```
 
-`at` is the second of video the viewer was watching (the stream's `EXT-X-PROGRAM-DATE-TIME`), so other players draw the reaction when their own picture reaches it. Leave it out when you have no video clock.
+`at` is the second of video the viewer was watching (the stream's `EXT-X-PROGRAM-DATE-TIME`), so other players draw the reaction when their own picture reaches it. Before playback starts `hls.playingDate` is null: `at` is then left out and the reactions still go through.
 
 To float reactions over your own video player (Video.js, hls.js, Shaka, Plyr, a YouTube iframe), see [Reactions over your own player](https://docs.justonair.com/chat#reactions-over-your-own-player): a copy-paste script that takes your player's element or a selector such as `'.video-wrapper'`.
 

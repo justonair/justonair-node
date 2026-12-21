@@ -19,9 +19,10 @@ export interface ReactOptions extends RequestOptions {
    * The second of video the viewer was watching when they reacted: Unix
    * seconds of the stream's `EXT-X-PROGRAM-DATE-TIME` (hls.js: `hls.playingDate`).
    * Other players then draw the reactions when their own picture reaches it.
-   * Leave it out when you have no video clock.
+   * Leave it out when you have no video clock; `undefined`, `null` or `NaN` are
+   * not sent, so the reactions still go through.
    */
-  at?: number;
+  at?: number | null;
 }
 
 const REQUEST_OPTION_KEYS = ['idempotencyKey', 'timeoutMs', 'maxRetries', 'signal', 'headers'];
@@ -96,7 +97,8 @@ export class EmbedResource {
       .map(([k, n]) => `${k}:${Math.min(Math.floor(n as number), 10)}`)
       .join(',');
     if (!r) return;
-    const query = { t: token, r, at: at === undefined ? undefined : Math.floor(at) };
+    // An invalid `at` makes the API refuse the whole batch: send it only when it is a real time.
+    const query = { t: token, r, at: typeof at === 'number' && Number.isFinite(at) && at > 0 ? Math.floor(at) : undefined };
     await this.core.request({ method: 'POST', path: `/v1/embed/${seg(id)}/chat/reactions`, query, auth: false }, requestOpts);
   }
 
