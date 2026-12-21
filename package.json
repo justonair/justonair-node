@@ -64,6 +64,6 @@
     "openapi-typescript": "^7.13.0",
     "tsup": "^8.5.1",
     "typescript": "5.9",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   }
 }
