@@ -1,5 +1,8 @@
 import { seg, type Core, type RequestOptions } from '../core.js';
 import type {
+  Attendance,
+  AttendanceList,
+  AttendanceListParams,
   CreatedStream,
   PlaybackToken,
   PlaybackTokenParams,
@@ -75,5 +78,31 @@ export class Streams {
   /** Viewers per minute (hosted-player estimate live, exact CDN counts about an hour later) and by country. */
   viewers(id: string, opts?: RequestOptions): Promise<ViewerSeries> {
     return this.core.request({ method: 'GET', path: `/v1/streams/${seg(id)}/viewers` }, opts);
+  }
+
+  /**
+   * Who watched: viewers who came to the hosted player with a viewer token,
+   * and for how long (`watch_seconds` live, `replay_seconds` after the end),
+   * ordered by `viewer_id`. One page; pass `next_after` as `after` for the
+   * next, or use `attendanceAll`. Up to a minute behind while the stream runs.
+   * Anonymous viewers are only counted (`viewers`), never listed.
+   */
+  attendance(id: string, params: AttendanceListParams = {}, opts?: RequestOptions): Promise<AttendanceList> {
+    return this.core.request({ method: 'GET', path: `/v1/streams/${seg(id)}/attendance`, query: params }, opts);
+  }
+
+  /** Everyone on the attendance list, fetching pages as you iterate: `for await (const a of joa.streams.attendanceAll(id))`. */
+  async *attendanceAll(
+    id: string,
+    params: Omit<AttendanceListParams, 'after'> = {},
+    opts?: RequestOptions,
+  ): AsyncGenerator<Attendance> {
+    let after: string | undefined;
+    for (;;) {
+      const page = await this.attendance(id, { ...params, after }, opts);
+      for (const a of page.data) yield a;
+      if (!page.has_more || !page.next_after) return;
+      after = page.next_after;
+    }
   }
 }

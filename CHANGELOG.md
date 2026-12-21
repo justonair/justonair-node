@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 (2026-12-21)
+
+Catches up with the API: every endpoint is covered again. Types regenerated from the OpenAPI spec (API 1.15.0).
+
+- **Channels:** `joa.channels` with `create`, `get`, `list`, `listAll`, `update`, `delete`, `replaceKey`. A stable player address and a key saved in the encoder once; each connect starts a stream. `streams.list({ channel_id })`, and `channel_id` on streams.
+- **Q&A and polls (beta):** `joa.interactions` with `create`, `list`, `get`, `update`, `open`, `close`, `listQuestions`, `updateQuestion`, `listResponses`, `listAllResponses`. `interactions` settings on `streams.create` and `streams.update`, and the `interaction.closed` webhook.
+- **Room events:** `joa.room.events` and `joa.room.watch` (an async iterator) follow chat messages and Q&A questions on one feed, with the room's live state. Items are typed by `type` (`message` or `question`).
+- **Viewer tokens:** `signViewerToken(claims, { keyId, secret, expiresIn })` signs one on your server (reads `JOA_VIEWER_KEY_ID` and `JOA_VIEWER_KEY_SECRET`; Web Crypto). `embed.session(id, { viewer_token })`. `streams.attendance` and `streams.attendanceAll`: who watched and for how long. Members-only streams (`player.require_viewer_token`) and `embed.renewPlayback`. Bans by `viewer_id`.
+- **Public calls:** `embed.askQuestion`, `embed.answerPoll`, and `at` (the video clock) on `embed.react`.
+- **Replay:** `replay` on streams and channel defaults.
+- **Retries:** a poll answer refused with `interactions_busy` is retried after the API's `Retry-After`.
+- `embed.session(id, opts)` still works, but the options now go third: `embed.session(id, {}, opts)`.
+
 ## 0.4.0 (2026-10-09)
 
 `chat.inviteModerator(id, { name, active_days })`: choose how long a moderator stays one after opening their link (1-30 days, default 30). Moderators carry `active_days` and `active_until`. Passing just a name still works. Types regenerated from the OpenAPI spec.

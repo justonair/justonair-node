@@ -127,8 +127,9 @@ export class Core {
 
       const parsed = await parseBody(res).catch(() => null);
       const error = APIError.from(res.status, parsed, res.headers);
-      if (attempt < maxRetries && retryable(error)) {
-        await sleep(backoffMs(attempt, res.headers.get('retry-after')));
+      const retryAfter = retryAfterSeconds(error, res.headers);
+      if (attempt < maxRetries && retryable(error, retryAfter)) {
+        await sleep(backoffMs(attempt, retryAfter));
         continue;
       }
       throw error;
@@ -161,16 +162,35 @@ export class Core {
   }
 }
 
-/** 5xx (including `no_capacity`) and the embed endpoint's `rate_limited`. Account limits (`limit_*`) never clear by retrying. */
-function retryable(e: APIError): boolean {
+/**
+ * 5xx (including `no_capacity`), the embed endpoint's `rate_limited`, and
+ * `interactions_busy` when the API says when to come back. Only calls that are
+ * safe to repeat are retried at all. Account limits (`limit_*`) never clear by retrying.
+ */
+function retryable(e: APIError, retryAfter: number | null): boolean {
   if (e.status >= 500) return true;
   if (e.status === 408) return true;
-  return e.status === 429 && e.code === 'rate_limited';
+  if (e.status !== 429) return false;
+  return e.code === 'rate_limited' || (e.code === 'interactions_busy' && retryAfter !== null);
 }
 
-function backoffMs(attempt: number, retryAfter: string | null): number {
-  const s = retryAfter !== null ? Number(retryAfter) : NaN;
-  if (Number.isFinite(s) && s >= 0) return Math.min(s, 60) * 1000;
+/**
+ * Seconds the API asks us to wait: the `Retry-After` header, else
+ * `details.retry_after_seconds` in the error body. Browsers hide `Retry-After`
+ * on cross-origin answers unless the API exposes it, so the body is what a
+ * browser can read.
+ */
+function retryAfterSeconds(e: APIError, headers: Headers): number | null {
+  const header = headers.get('retry-after');
+  const fromHeader = header !== null && header.trim() !== '' ? Number(header) : NaN;
+  if (Number.isFinite(fromHeader) && fromHeader >= 0) return fromHeader;
+  const fromBody = e.details?.retry_after_seconds;
+  if (typeof fromBody === 'number' && Number.isFinite(fromBody) && fromBody >= 0) return fromBody;
+  return null;
+}
+
+function backoffMs(attempt: number, retryAfter: number | null): number {
+  if (retryAfter !== null) return Math.min(retryAfter, 60) * 1000;
   const base = Math.min(8_000, 500 * 2 ** attempt);
   return Math.round(base * (0.75 + Math.random() * 0.25));
 }

@@ -61,7 +61,11 @@ export class PermissionDeniedError extends APIError {}
 export class NotFoundError extends APIError {}
 /** 409 `stream_not_pending`, `stream_ended`, `recording_not_ready`, `chat_not_enabled`, `chat_closed`, `chat_paused`. */
 export class ConflictError extends APIError {}
-/** 429: an account limit (`limit_*`), `rate_limited`, or chat's `chat_slow_mode`, `chat_rate_limited`, `chat_busy` (`details.retry_after_seconds`). */
+/**
+ * 429: an account limit (`limit_*`), `rate_limited`, chat's `chat_slow_mode`,
+ * `chat_rate_limited`, `chat_busy`, or Q&A and polls' `question_rate_limited`,
+ * `interactions_busy` (`details.retry_after_seconds`).
+ */
 export class RateLimitError extends APIError {}
 /** 5xx, including 503 `no_capacity`. */
 export class InternalServerError extends APIError {}
